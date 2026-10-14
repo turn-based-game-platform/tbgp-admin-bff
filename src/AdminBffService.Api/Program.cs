@@ -20,10 +20,10 @@ try
     builder.Services.AddPlatformWeb();
 
     // Strongly-typed BFF configuration (downstream URLs, auth, session).
-    builder.Services.AddOptions<BffOptions>()
-        .Bind(builder.Configuration.GetSection(BffOptions.SectionName))
+    builder.Services.AddOptions<AdminBffOptions>()
+        .Bind(builder.Configuration.GetSection(AdminBffOptions.SectionName))
         .ValidateOnStart();
-    var bffOptions = builder.Configuration.GetSection(BffOptions.SectionName).Get<BffOptions>()
+    var bffOptions = builder.Configuration.GetSection(AdminBffOptions.SectionName).Get<AdminBffOptions>()
         ?? throw new InvalidOperationException("Bff configuration section is required.");
 
     // Server-side BFF sessions in Redis (sliding expiration).
@@ -32,7 +32,7 @@ try
         options.Configuration = redisConnection);
     builder.Services.AddScoped<ISessionStore, RedisSessionStore>();
     // Scoped: TokenService depends on the scoped OpenIddictClientService.
-    builder.Services.AddScoped<TokenService>();
+    builder.Services.AddScoped<ITokenService, TokenService>();
 
     // OpenIddict client: Authorization Code + PKCE against the Identity Service.
     builder.Services.AddOpenIddict()

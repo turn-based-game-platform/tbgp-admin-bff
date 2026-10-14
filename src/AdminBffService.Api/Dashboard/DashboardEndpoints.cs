@@ -21,9 +21,9 @@ public static class DashboardEndpoints
 
     private static async Task<IResult> GetDashboard(
         HttpContext httpContext,
-        TokenService tokenService,
+        ITokenService tokenService,
         IHttpClientFactory httpClientFactory,
-        IOptions<BffOptions> options,
+        IOptions<AdminBffOptions> options,
         CancellationToken ct)
     {
         var sessionId = httpContext.Request.Cookies[AuthEndpoints.SessionCookieName];

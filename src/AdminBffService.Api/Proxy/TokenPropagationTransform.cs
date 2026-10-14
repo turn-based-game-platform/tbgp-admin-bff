@@ -10,7 +10,7 @@ namespace TurnBasedGame.AdminBffService.Api.Proxy;
 /// it, but the BFF must not forward non-admin traffic), and (2) attaches the Bearer
 /// access token to the downstream request.
 /// </summary>
-public sealed class TokenPropagationTransform(TokenService tokenService) : RequestTransform
+public sealed class TokenPropagationTransform(ITokenService tokenService) : RequestTransform
 {
     public override async ValueTask ApplyAsync(RequestTransformContext context)
     {

@@ -13,7 +13,7 @@ namespace TurnBasedGame.AdminBffService.Api.Auth;
 public sealed class TokenService(
     OpenIddictClientService clientService,
     ISessionStore sessionStore,
-    IOptions<BffOptions> options)
+    IOptions<AdminBffOptions> options) : ITokenService
 {
     // Per-session locks guard against the refresh-token rotation race: two parallel
     // requests with an expiring access token must not both refresh (OpenIddict

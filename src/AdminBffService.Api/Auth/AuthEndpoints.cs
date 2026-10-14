@@ -100,7 +100,7 @@ public static class AuthEndpoints
     private static async Task<IResult> Logout(
         HttpContext httpContext,
         ISessionStore sessionStore,
-        TokenService tokenService,
+        ITokenService tokenService,
         CancellationToken ct)
     {
         var sessionId = httpContext.Request.Cookies[SessionCookieName];
