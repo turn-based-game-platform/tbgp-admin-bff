@@ -1,7 +1,7 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Http;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
 using TurnBasedGame.AdminBffService.Api.Auth;
@@ -91,21 +91,16 @@ public sealed class TokenPropagationTransformTests
             new("sub", Guid.CreateVersion7().ToString())
         };
 
-        if (admin)
-        {
-            claims.Add(new Claim("scope", "openid profile platform.admin"));
-        }
-        else
-        {
-            claims.Add(new Claim("scope", "openid profile"));
-        }
+        claims.Add(new Claim("scope", admin ? "openid profile platform.admin" : "openid profile"));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("0123456789abcdef0123456789abcdef"));
-        var token = new JwtSecurityToken(
-            claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(5),
-            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity(claims),
+            Expires = DateTime.UtcNow.AddMinutes(5),
+            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
+        };
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return new JsonWebTokenHandler().CreateToken(descriptor);
     }
 }
