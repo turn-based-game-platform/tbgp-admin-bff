@@ -9,7 +9,7 @@ namespace TurnBasedGame.AdminBffService.Api.Auth;
 /// sliding expiration (blueprint §12.2): each read/write refreshes the TTL, so an
 /// idle user is logged out after the configured duration.
 /// </summary>
-public sealed class RedisSessionStore(IDistributedCache cache, IOptions<BffOptions> options) : ISessionStore
+public sealed class RedisSessionStore(IDistributedCache cache, IOptions<AdminBffOptions> options) : ISessionStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

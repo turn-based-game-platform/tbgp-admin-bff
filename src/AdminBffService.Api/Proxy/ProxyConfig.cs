@@ -11,7 +11,7 @@ namespace TurnBasedGame.AdminBffService.Api.Proxy;
 /// </summary>
 public static class ProxyConfig
 {
-    public static (IReadOnlyList<RouteConfig> Routes, IReadOnlyList<ClusterConfig> Clusters) Build(BffOptions options)
+    public static (IReadOnlyList<RouteConfig> Routes, IReadOnlyList<ClusterConfig> Clusters) Build(AdminBffOptions options)
     {
         var routes = new List<RouteConfig>
         {
