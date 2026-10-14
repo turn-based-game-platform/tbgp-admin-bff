@@ -1,0 +1,121 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using OpenIddict.Abstractions;
+using OpenIddict.Client.AspNetCore;
+
+namespace TurnBasedGame.AdminBffService.Api.Auth;
+
+/// <summary>
+/// BFF authentication endpoints: login (challenge), signin-oidc (callback that
+/// stores tokens in Redis and issues the session cookie), and logout (deletes the
+/// Redis session + revokes the refresh token + clears the cookie).
+/// </summary>
+public static class AuthEndpoints
+{
+    public const string SessionCookieName = "tbgp.admin.session";
+
+    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/login", Login).AllowAnonymous();
+        app.MapGet("/signin-oidc", SignInOidc).AllowAnonymous();
+        app.MapPost("/logout", Logout).AllowAnonymous();
+
+        return app;
+    }
+
+    /// <summary>
+    /// Starts the Authorization Code + PKCE flow by challenging the OpenIddict
+    /// client, which redirects the browser to the Identity Service authorize endpoint.
+    /// </summary>
+    private static IResult Login(HttpContext httpContext)
+    {
+        return Results.Challenge(
+            new AuthenticationProperties { RedirectUri = "/" },
+            [OpenIddictClientAspNetCoreDefaults.AuthenticationScheme]);
+    }
+
+    /// <summary>
+    /// OAuth callback. OpenIddict has already validated the authorization response
+    /// and exchanged the code for tokens. We read the tokens, persist them in Redis
+    /// keyed by a new random SessionId, and set the HttpOnly session cookie.
+    /// </summary>
+    private static async Task<IResult> SignInOidc(
+        HttpContext httpContext,
+        ISessionStore sessionStore,
+        IHostEnvironment environment,
+        CancellationToken ct)
+    {
+        var result = await httpContext.AuthenticateAsync(
+            OpenIddictClientAspNetCoreDefaults.AuthenticationScheme);
+
+        if (result?.Principal is not { Identity.IsAuthenticated: true })
+        {
+            return Results.Redirect("/login");
+        }
+
+        var tokens = result.Properties?.GetTokens().ToList() ?? [];
+        var accessToken = tokens.FirstOrDefault(t => t.Name == OpenIddictClientAspNetCoreConstants.Tokens.BackchannelAccessToken)?.Value;
+        var refreshToken = tokens.FirstOrDefault(t => t.Name == OpenIddictClientAspNetCoreConstants.Tokens.RefreshToken)?.Value;
+
+        if (accessToken is null || refreshToken is null)
+        {
+            return Results.Redirect("/login");
+        }
+
+        var userId = result.Principal.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? result.Principal.FindFirstValue(OpenIddictConstants.Claims.Subject)
+            ?? string.Empty;
+
+        var session = new BffSession
+        {
+            SessionId = Guid.CreateVersion7().ToString("N"),
+            AccessToken = accessToken,
+            RefreshToken = refreshToken,
+            AccessTokenExpiresAtUtc = result.Properties?.ExpiresUtc ?? DateTimeOffset.UtcNow.AddMinutes(5),
+            RefreshTokenExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(14),
+            UserId = userId
+        };
+
+        await sessionStore.SaveAsync(session, ct);
+
+        httpContext.Response.Cookies.Append(
+            SessionCookieName,
+            session.SessionId,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                // Secure only in production — local dev runs over plain HTTP.
+                Secure = !environment.IsDevelopment(),
+                SameSite = SameSiteMode.Strict,
+                Path = "/"
+            });
+
+        return Results.Redirect("/");
+    }
+
+    /// <summary>
+    /// Logout: delete the Redis session, revoke the refresh token at the Identity
+    /// Service, and clear the session cookie (blueprint §12.2).
+    /// </summary>
+    private static async Task<IResult> Logout(
+        HttpContext httpContext,
+        ISessionStore sessionStore,
+        TokenService tokenService,
+        CancellationToken ct)
+    {
+        var sessionId = httpContext.Request.Cookies[SessionCookieName];
+        if (sessionId is not null)
+        {
+            var session = await sessionStore.GetAsync(sessionId, ct);
+            if (session is not null)
+            {
+                await tokenService.RevokeAsync(session, ct);
+            }
+
+            await sessionStore.DeleteAsync(sessionId, ct);
+        }
+
+        httpContext.Response.Cookies.Delete(SessionCookieName);
+        return Results.Ok();
+    }
+}
