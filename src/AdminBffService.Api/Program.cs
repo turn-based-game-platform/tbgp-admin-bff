@@ -18,6 +18,7 @@ try
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddPlatformOpenApi();
     builder.Services.AddPlatformWeb();
+    builder.Services.AddPlatformRateLimiting(builder.Configuration);
 
     // Strongly-typed BFF configuration (downstream URLs, auth, session).
     builder.Services.AddOptions<AdminBffOptions>()
@@ -87,6 +88,7 @@ try
 
     app.UseAuthentication();
     app.UseAuthorization();
+    app.UsePlatformRateLimiting();
 
     app.MapAuthEndpoints();
     app.MapDashboardEndpoints();
