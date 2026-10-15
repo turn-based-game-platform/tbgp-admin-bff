@@ -86,6 +86,8 @@ try
         app.UsePlatformSwagger();
     }
 
+    app.UsePlatformRequestLogging();
+
     app.UseAuthentication();
     app.UseAuthorization();
     app.UsePlatformRateLimiting();
