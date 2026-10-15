@@ -8,6 +8,7 @@ Backend-for-Frontend for the Turn-Based Game Platform admin SPA. A thin YARP rev
 - **Proxy:** YARP 2.3
 - **Auth:** OpenIddict client (Authorization Code + PKCE) against the Identity Service
 - **Sessions:** Redis (sliding expiration, server-side token storage)
+- **Rate limiting:** fixed-window on write endpoints (`/api` POST/PUT/DELETE), configurable via `RateLimiting` section
 - **Logging:** Serilog (console + Seq)
 - **Testing:** NUnit 4, FluentAssertions 7, Testcontainers (Redis)
 

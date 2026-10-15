@@ -11,6 +11,7 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 - **Proxy:** YARP 2.3 (routes/clusters in code, Bearer token propagation + admin scope enforcement)
 - **Auth:** OpenIddict client 7.7 (Authorization Code + PKCE) against the Identity Service
 - **Sessions:** Redis via `IDistributedCache` (sliding expiration, server-side token storage)
+- **Rate limiting:** `AddPlatformRateLimiting` (Platform.Shared.Web) — fixed-window on write endpoints, configurable via `RateLimiting` section
 - **Logging:** Serilog (console + Seq)
 - **Testing:** NUnit 4, FluentAssertions 7, Testcontainers (Redis)
 
