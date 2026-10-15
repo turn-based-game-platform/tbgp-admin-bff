@@ -15,8 +15,8 @@ public static class ProxyConfig
     {
         var routes = new List<RouteConfig>
         {
-            Route("identity", "/api/admin/players/{**catch-all}", "identity"),
-            Route("identity", "/api/admin/email-templates/{**catch-all}", "identity"),
+            Route("identity", "/api/admin/players/{**catch-all}", "identity-players"),
+            Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates"),
             Route("chat", "/api/admin/conversations/{**catch-all}", "chat"),
             Route("game", "/api/admin/sessions/{**catch-all}", "game"),
             Route("notification", "/hubs/notifications", "notification")
