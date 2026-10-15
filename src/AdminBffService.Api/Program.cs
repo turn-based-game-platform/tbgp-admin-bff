@@ -41,11 +41,22 @@ try
         {
             options.AllowAuthorizationCodeFlow();
 
+            // Client-only BFF: no token database. State tokens are protected via
+            // Data Protection (below), so token storage must be disabled.
+            options.DisableTokenStorage();
+
             options.AddDevelopmentEncryptionCertificate()
                    .AddDevelopmentSigningCertificate();
 
-            options.UseAspNetCore()
-                   .EnableRedirectionEndpointPassthrough();
+            var aspNetCore = options.UseAspNetCore()
+                .EnableRedirectionEndpointPassthrough();
+
+            // Local dev runs over HTTP (identity on http://localhost); production
+            // must keep the HTTPS transport requirement for the challenge flow.
+            if (builder.Environment.IsDevelopment())
+            {
+                aspNetCore.DisableTransportSecurityRequirement();
+            }
 
             options.UseSystemNetHttp();
 
