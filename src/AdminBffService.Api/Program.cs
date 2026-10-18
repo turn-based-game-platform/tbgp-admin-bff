@@ -28,7 +28,11 @@ try
         ?? throw new InvalidOperationException("Bff configuration section is required.");
 
     // Server-side BFF sessions in Redis (sliding expiration).
-    var redisConnection = builder.Configuration["Redis:ConnectionString"] ?? "localhost:6379";
+    // Aspire injects the real connection string via ConnectionStrings:redis; the
+    // Redis:ConnectionString setting (appsettings) is the fallback for non-Aspire runs.
+    var redisConnection = builder.Configuration.GetConnectionString("redis")
+        ?? builder.Configuration["Redis:ConnectionString"]
+        ?? throw new InvalidOperationException("Redis connection string is required.");
     builder.Services.AddStackExchangeRedisCache(options =>
         options.Configuration = redisConnection);
     builder.Services.AddScoped<ISessionStore, RedisSessionStore>();
@@ -56,6 +60,11 @@ try
             if (builder.Environment.IsDevelopment())
             {
                 aspNetCore.DisableTransportSecurityRequirement();
+
+                // The correlation cookie is marked Secure by default, so a browser
+                // (or test client) over plain HTTP would never send it back, breaking
+                // the state validation on /signin-oidc (OpenIddict error ID2129).
+                aspNetCore.Configure(o => o.CookieBuilder.SecurePolicy = CookieSecurePolicy.None);
             }
 
             options.UseSystemNetHttp();
@@ -69,7 +78,7 @@ try
                 ClientId = bffOptions.ClientId,
                 ClientSecret = bffOptions.ClientSecret,
                 RedirectUri = new Uri(bffOptions.RedirectUri, UriKind.Absolute),
-                Scopes = { "openid", "profile", "offline_access" }
+                Scopes = { "openid", "profile", "offline_access", "platform.admin" }
             });
         });
 
