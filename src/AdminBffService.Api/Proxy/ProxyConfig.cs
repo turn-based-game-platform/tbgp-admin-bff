@@ -1,4 +1,5 @@
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Transforms;
 
 namespace TurnBasedGame.AdminBffService.Api.Proxy;
 
@@ -15,10 +16,16 @@ public static class ProxyConfig
     {
         var routes = new List<RouteConfig>
         {
-            Route("identity", "/api/admin/players/{**catch-all}", "identity-players"),
-            Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates"),
-            Route("chat", "/api/admin/conversations/{**catch-all}", "chat"),
-            Route("game", "/api/admin/sessions/{**catch-all}", "game"),
+            // Identity: ban/unban live under /players (no /admin prefix) — strip /api/admin.
+            Route("identity", "/api/admin/players/{id}/ban", "identity-ban", stripPrefix: "/api/admin", methods: ["POST"]),
+            Route("identity", "/api/admin/players/{id}/unban", "identity-unban", stripPrefix: "/api/admin", methods: ["POST"]),
+            // Identity: admin list + email templates keep the /admin prefix — strip /api.
+            Route("identity", "/api/admin/players", "identity-admin-players", stripPrefix: "/api", methods: ["GET"]),
+            Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates", stripPrefix: "/api"),
+            // Chat admin endpoints keep the /admin prefix — strip /api.
+            Route("chat", "/api/admin/conversations/{**catch-all}", "chat", stripPrefix: "/api"),
+            // Game admin endpoints keep the /admin prefix — strip /api.
+            Route("game", "/api/admin/sessions/{**catch-all}", "game", stripPrefix: "/api"),
             Route("notification", "/hubs/notifications", "notification")
         };
 
@@ -33,12 +40,23 @@ public static class ProxyConfig
         return (routes, clusters);
     }
 
-    private static RouteConfig Route(string clusterId, string path, string routeId) => new()
+    private static RouteConfig Route(string clusterId, string path, string routeId, string? stripPrefix = null, string[]? methods = null)
     {
-        RouteId = routeId,
-        ClusterId = clusterId,
-        Match = new RouteMatch { Path = path }
-    };
+        var route = new RouteConfig
+        {
+            RouteId = routeId,
+            ClusterId = clusterId,
+            Match = new RouteMatch
+            {
+                Path = path,
+                Methods = methods
+            }
+        };
+
+        return stripPrefix is null
+            ? route
+            : route.WithTransformPathRemovePrefix(stripPrefix);
+    }
 
     private static ClusterConfig Cluster(string id, string destination) => new()
     {
