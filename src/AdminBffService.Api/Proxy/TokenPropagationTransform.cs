@@ -48,7 +48,11 @@ public sealed class TokenPropagationTransform(ITokenService tokenService) : Requ
         }
 
         var jwt = handler.ReadJwtToken(accessToken);
-        var scope = jwt.Claims.FirstOrDefault(c => c.Type == "scope")?.Value;
-        return !string.IsNullOrEmpty(scope) && scope.Split(' ').Contains("platform.admin");
+        // OpenIddict may emit the scope as a single space-delimited claim or as
+        // multiple "scope" claims — check all of them.
+        return jwt.Claims
+            .Where(c => c.Type == "scope")
+            .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Contains("platform.admin");
     }
 }
