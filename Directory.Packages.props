@@ -6,8 +6,8 @@
 
   <ItemGroup>
     <!-- Platform Shared -->
-    <PackageVersion Include="Platform.Shared.Web" Version="1.6.7" />
-    <PackageVersion Include="Platform.Shared.Security" Version="1.6.7" />
+    <PackageVersion Include="Platform.Shared.Web" Version="1.6.8" />
+    <PackageVersion Include="Platform.Shared.Security" Version="1.6.8" />
 
     <!-- ASP.NET Core -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
