@@ -48,8 +48,15 @@ public static class DashboardEndpoints
         await Task.WhenAll(playersTask, sessionsTask);
 
         var unavailable = new List<string>();
-        if (playersTask.Result is null) unavailable.Add("identity");
-        if (sessionsTask.Result is null) unavailable.Add("game");
+        if (playersTask.Result is null)
+        {
+            unavailable.Add("identity");
+        }
+
+        if (sessionsTask.Result is null)
+        {
+            unavailable.Add("game");
+        }
 
         var dto = new AdminDashboardDto(
             playersTask.Result,
