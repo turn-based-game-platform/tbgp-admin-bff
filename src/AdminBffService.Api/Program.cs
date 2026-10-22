@@ -5,6 +5,7 @@ using TurnBasedGame.AdminBffService.Api;
 using TurnBasedGame.AdminBffService.Api.Auth;
 using TurnBasedGame.AdminBffService.Api.Dashboard;
 using TurnBasedGame.AdminBffService.Api.Proxy;
+using TurnBasedGame.AdminBffService.Api.Versioning;
 using Yarp.ReverseProxy.Transforms;
 
 LoggingExtensions.ConfigurePlatformBootstrapLogger();
@@ -114,6 +115,8 @@ try
 
     app.MapAuthEndpoints();
     app.MapDashboardEndpoints();
+    app.MapVersionMatrixEndpoints();
+    app.MapPlatformVersion("admin-bff");
     app.MapReverseProxy();
 
     app.UsePlatformWeb();
