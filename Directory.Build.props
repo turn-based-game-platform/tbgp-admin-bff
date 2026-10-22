@@ -1,0 +1,26 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Product version of turn-based-game-platform (the "release train"), independent of the
+         Platform.Shared.* library version. Bumped per product release across all service repos. -->
+    <VersionPrefix>0.1.0</VersionPrefix>
+  </PropertyGroup>
+
+  <!-- Stamp the git commit into AssemblyInformationalVersion (<version>+<sha>) so GET /version
+       reports exactly which commit is running. Best-effort: no git (or no repo) -> no commit
+       suffix, and /version reports a null commit. WorkingDirectory pins git to this repo so it
+       works regardless of the build's current directory. -->
+  <Target Name="SetSourceRevisionId"
+          BeforeTargets="InitializeSourceControlInformation"
+          Condition="'$(SourceRevisionId)' == ''">
+    <Exec Command="git rev-parse HEAD"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true"
+          ContinueOnError="true"
+          StandardOutputImportance="low"
+          StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="SourceRevisionId" />
+    </Exec>
+  </Target>
+
+</Project>
