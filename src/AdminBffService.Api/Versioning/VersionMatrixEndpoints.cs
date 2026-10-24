@@ -49,7 +49,7 @@ public static class VersionMatrixEndpoints
         };
 
         var services = await Task.WhenAll(
-            targets.Select(t => GetVersionAsync(client, t.Service, $"{t.BaseUrl}/version", ct)));
+            targets.Select(t => GetServiceStatusAsync(client, t.Service, t.BaseUrl, ct)));
 
         var unavailable = services.Where(s => s.Version is null).Select(s => s.Service).ToList();
 
@@ -61,7 +61,17 @@ public static class VersionMatrixEndpoints
         return Results.Ok(dto);
     }
 
-    private static async Task<ServiceVersionDto> GetVersionAsync(HttpClient client, string service, string url, CancellationToken ct)
+    // Per service: version (/version) and health (/ready) fanned out in parallel. Both are
+    // anonymous operational endpoints, so no token is propagated.
+    private static async Task<ServiceStatusDto> GetServiceStatusAsync(HttpClient client, string service, string baseUrl, CancellationToken ct)
+    {
+        var versionTask = GetVersionAsync(client, $"{baseUrl}/version", ct);
+        var healthTask = GetHealthAsync(client, $"{baseUrl}/ready", ct);
+        await Task.WhenAll(versionTask, healthTask);
+        return new ServiceStatusDto(service, versionTask.Result, healthTask.Result);
+    }
+
+    private static async Task<PlatformVersionInfo?> GetVersionAsync(HttpClient client, string url, CancellationToken ct)
     {
         try
         {
@@ -71,15 +81,32 @@ public static class VersionMatrixEndpoints
             var response = await client.GetAsync(url, cts.Token);
             if (!response.IsSuccessStatusCode)
             {
-                return new ServiceVersionDto(service, null);
+                return null;
             }
 
-            var info = await response.Content.ReadFromJsonAsync<PlatformVersionInfo>(cancellationToken: cts.Token);
-            return new ServiceVersionDto(service, info);
+            return await response.Content.ReadFromJsonAsync<PlatformVersionInfo>(cancellationToken: cts.Token);
         }
         catch (Exception)
         {
-            return new ServiceVersionDto(service, null);
+            return null;
+        }
+    }
+
+    // "healthy" = /ready 200; "unhealthy" = reachable but a dependency is failing (503);
+    // "unreachable" = no answer in time.
+    private static async Task<string> GetHealthAsync(HttpClient client, string url, CancellationToken ct)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(Timeout);
+
+            var response = await client.GetAsync(url, cts.Token);
+            return response.IsSuccessStatusCode ? "healthy" : "unhealthy";
+        }
+        catch (Exception)
+        {
+            return "unreachable";
         }
     }
 }
