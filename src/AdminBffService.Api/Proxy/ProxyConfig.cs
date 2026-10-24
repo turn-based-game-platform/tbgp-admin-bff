@@ -16,9 +16,10 @@ public static class ProxyConfig
     {
         var routes = new List<RouteConfig>
         {
-            // Identity: ban/unban live under /players (no /admin prefix) — strip /api/admin.
-            Route("identity", "/api/admin/players/{id}/ban", "identity-ban", stripPrefix: "/api/admin", methods: ["POST"]),
-            Route("identity", "/api/admin/players/{id}/unban", "identity-unban", stripPrefix: "/api/admin", methods: ["POST"]),
+            // Identity: admin player actions now live under /admin/players — strip only /api.
+            Route("identity", "/api/admin/players/{id}/ban", "identity-ban", stripPrefix: "/api", methods: ["POST"]),
+            Route("identity", "/api/admin/players/{id}/unban", "identity-unban", stripPrefix: "/api", methods: ["POST"]),
+            Route("identity", "/api/admin/players/{id}/reactivate", "identity-reactivate", stripPrefix: "/api", methods: ["POST"]),
             // Identity: admin list + email templates keep the /admin prefix — strip /api.
             Route("identity", "/api/admin/players", "identity-admin-players", stripPrefix: "/api", methods: ["GET"]),
             Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates", stripPrefix: "/api"),
