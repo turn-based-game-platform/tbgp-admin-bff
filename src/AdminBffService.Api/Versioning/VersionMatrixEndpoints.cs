@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Platform.Shared.Web;
+using TurnBasedGame.AdminBffService.Api.Auth;
 
 namespace TurnBasedGame.AdminBffService.Api.Versioning;
 
@@ -22,10 +23,20 @@ public static class VersionMatrixEndpoints
     }
 
     private static async Task<IResult> GetVersionMatrix(
+        HttpContext httpContext,
+        ITokenService tokenService,
         IHttpClientFactory httpClientFactory,
         IOptions<AdminBffOptions> options,
         CancellationToken ct)
     {
+        // First-party composite: enforce platform.admin explicitly (the cookie principal has no
+        // scope; proxied routes use TokenPropagationTransform). Downstream /version stays anonymous.
+        var (_, error) = await AdminScope.ResolveAsync(httpContext, tokenService, ct);
+        if (error is not null)
+        {
+            return error;
+        }
+
         var bff = options.Value;
         var client = httpClientFactory.CreateClient("dashboard");
 

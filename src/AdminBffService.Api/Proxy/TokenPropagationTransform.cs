@@ -1,4 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
 using TurnBasedGame.AdminBffService.Api.Auth;
 using Yarp.ReverseProxy.Transforms;
 
@@ -30,29 +29,12 @@ public sealed class TokenPropagationTransform(ITokenService tokenService) : Requ
             return;
         }
 
-        if (!HasAdminScope(accessToken))
+        if (!AdminScope.HasAdminScope(accessToken))
         {
             context.HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
 
         context.ProxyRequest.Headers.Authorization = new("Bearer", accessToken);
-    }
-
-    private static bool HasAdminScope(string accessToken)
-    {
-        var handler = new JwtSecurityTokenHandler();
-        if (!handler.CanReadToken(accessToken))
-        {
-            return false;
-        }
-
-        var jwt = handler.ReadJwtToken(accessToken);
-        // OpenIddict may emit the scope as a single space-delimited claim or as
-        // multiple "scope" claims — check all of them.
-        return jwt.Claims
-            .Where(c => c.Type == "scope")
-            .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .Contains("platform.admin");
     }
 }
