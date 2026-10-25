@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to the Admin BFF are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-10-25
+
+Baseline — the functionally-complete, green service at the start of continuous changelog tracking.
+
+### Added
+
+- **BFF auth flow (OpenIddict client 7.7, Authorization Code + PKCE):** same server-side-token model as the User BFF (Redis session, `HttpOnly` cookie `tbgp.admin.session`, silent refresh, logout + revoke).
+- **`platform.admin` scope enforcement:** the BFF decodes the access token and rejects non-admin requests with 403 **before** proxying (defense-in-depth; downstream services also enforce).
+- **YARP reverse proxy** (admin routes): `/api/admin/players/**` → Identity, `/api/admin/conversations/**` → Chat, `/api/admin/sessions/**` → Game, `/hubs/notifications` → Notification (`admin:monitoring`).
+- **Composite `/api/admin/dashboard`** (parallel Identity + Game) with timeout + graceful degradation.
+- **Rate limiting:** platform fixed-window limiter on `/api` write methods.
+- **Platform conventions:** single `.Api` project (no layers), Serilog (console + Seq), centralized `IExceptionHandler`, downstream URLs from configuration.
