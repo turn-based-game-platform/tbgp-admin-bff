@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Bumped `Platform.Shared.*` to **1.7.0** (the product integration events moved to `TurnBasedGame.Contracts`; the BFF does not consume them — version bump only).
+
 ## [0.1.0] - 2026-10-25
 
 Baseline — the functionally-complete, green service at the start of continuous changelog tracking.
