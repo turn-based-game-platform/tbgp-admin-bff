@@ -9,7 +9,7 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 ## Technology Stack
 - **Runtime:** .NET 10, C# 14
 - **Proxy:** YARP 2.3 (routes/clusters in code, Bearer token propagation + admin scope enforcement)
-- **Auth:** OpenIddict client 7.7 (Authorization Code + PKCE) against the Identity Service
+- **Auth:** OpenIddict client 7.7.2 (Authorization Code + PKCE) against the Identity Service
 - **Sessions:** Redis via `IDistributedCache` (sliding expiration, server-side token storage)
 - **Rate limiting:** `AddPlatformRateLimiting` (Platform.Shared.Web) — fixed-window on write endpoints, configurable via `RateLimiting` section
 - **Logging:** Serilog (console + Seq)
@@ -45,7 +45,14 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 | `GET` | `/signin-oidc` | OAuth callback (store tokens, set cookie) |
 | `POST` | `/logout` | Delete session + revoke + clear cookie |
 | `GET` | `/api/admin/dashboard` | Composite admin dashboard (Identity + Game) |
+| `GET` | `/api/admin/version` | Systems matrix: the platform version + every component's `/version` and `/ready` (4 services + user-bff over HTTP, this BFF in-process), `degraded` flag; `platform.admin` enforced |
+| `GET` | `/version`, `/health`, `/ready` | This BFF's own build version + probes |
 | `*` | `/api/admin/**`, `/hubs/notifications` | YARP proxy (admin scope enforced) |
+
+## Commits & versioning
+- `type(scope): description`, single line, no body, no co-author. Scope = the area in this repo: `auth`, `proxy`, `dashboard`, `versioning`, `deps`, `release`.
+- Own SemVer in `<VersionPrefix>` (`Directory.Build.props`) + `CHANGELOG.md` + git tag `vX.Y.Z` when a feature/fix lands; a dependency-only bump goes under `### Dependencies` without a version bump.
+- `Platform:Version` (appsettings) is the **platform** release version — set manually by the owner when a platform release is declared; it is not this BFF's version.
 
 ## Build & Test Commands
 ```bash
