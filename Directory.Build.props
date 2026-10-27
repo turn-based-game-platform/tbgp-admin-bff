@@ -1,9 +1,13 @@
 <Project>
 
   <PropertyGroup>
-    <!-- Product version of turn-based-game-platform (the "release train"), independent of the
-         Platform.Shared.* library version. Bumped per product release across all service repos. -->
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <!-- This service's own product version (independent SemVer, pre-1.0). It advances on this
+         service's own functional changes; dependency-only library bumps do NOT bump it, and
+         services version independently of one another. Separate from the Platform.Shared.*
+         library version. The platform release (the bundle of service versions) is tracked in the
+         BOM at the aggregator root (RELEASE-TRAIN.md). Stamped into AssemblyInformationalVersion
+         (<version>+<gitSha>) and served at GET /version. -->
+    <VersionPrefix>0.2.0</VersionPrefix>
   </PropertyGroup>
 
   <!-- Stamp the git commit into AssemblyInformationalVersion (<version>+<sha>) so GET /version

@@ -27,6 +27,7 @@ public static class VersionMatrixEndpoints
         ITokenService tokenService,
         IHttpClientFactory httpClientFactory,
         IOptions<AdminBffOptions> options,
+        IOptions<PlatformOptions> platformOptions,
         CancellationToken ct)
     {
         // First-party composite: enforce platform.admin explicitly (the cookie principal has no
@@ -51,14 +52,19 @@ public static class VersionMatrixEndpoints
         var services = await Task.WhenAll(
             targets.Select(t => GetServiceStatusAsync(client, t.Service, t.BaseUrl, ct)));
 
-        var unavailable = services.Where(s => s.Version is null).Select(s => s.Service).ToList();
-
-        var dto = new AdminVersionMatrixDto(
-            services,
-            Degraded: unavailable.Count > 0,
-            UnavailableServices: unavailable);
+        var dto = BuildMatrix(platformOptions.Value.Version, services);
 
         return Results.Ok(dto);
+    }
+
+    /// <summary>
+    /// Assembles the matrix: the platform release version (the bundle) plus each component's own
+    /// version, with the degraded flag and the services that did not answer. Separated for testing.
+    /// </summary>
+    public static AdminVersionMatrixDto BuildMatrix(string platformVersion, IReadOnlyList<ServiceStatusDto> services)
+    {
+        var unavailable = services.Where(s => s.Version is null).Select(s => s.Service).ToList();
+        return new AdminVersionMatrixDto(platformVersion, services, Degraded: unavailable.Count > 0, UnavailableServices: unavailable);
     }
 
     // Per service: version (/version) and health (/ready) fanned out in parallel. Both are
