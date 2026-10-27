@@ -26,16 +26,10 @@ public static class DashboardEndpoints
         IOptions<AdminBffOptions> options,
         CancellationToken ct)
     {
-        var sessionId = httpContext.Request.Cookies[AuthEndpoints.SessionCookieName];
-        if (sessionId is null)
+        var (accessToken, error) = await AdminScope.ResolveAsync(httpContext, tokenService, ct);
+        if (error is not null)
         {
-            return Results.Unauthorized();
-        }
-
-        var accessToken = await tokenService.GetFreshAccessTokenAsync(sessionId, ct);
-        if (accessToken is null)
-        {
-            return Results.Unauthorized();
+            return error;
         }
 
         var client = httpClientFactory.CreateClient("dashboard");

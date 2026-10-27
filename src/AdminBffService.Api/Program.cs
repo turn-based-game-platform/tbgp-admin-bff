@@ -18,6 +18,10 @@ try
 
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddPlatformOpenApi();
+
+    // The one platform JSON policy for every channel here — HTTP and the server-side session store. A
+    // central override, if ever needed, goes here and nowhere else.
+    builder.Services.AddPlatformJson();
     builder.Services.AddPlatformWeb();
     builder.Services.AddPlatformRateLimiting(builder.Configuration);
 
@@ -27,6 +31,12 @@ try
         .ValidateOnStart();
     var bffOptions = builder.Configuration.GetSection(AdminBffOptions.SectionName).Get<AdminBffOptions>()
         ?? throw new InvalidOperationException("Bff configuration section is required.");
+
+    // Platform release version (the product bundle) reported in the admin version matrix; separate
+    // from this BFF's own build version. Source of truth is the BOM (RELEASE-TRAIN.md); set per deploy.
+    builder.Services.AddOptions<PlatformOptions>()
+        .Bind(builder.Configuration.GetSection(PlatformOptions.SectionName))
+        .ValidateOnStart();
 
     // Server-side BFF sessions in Redis (sliding expiration).
     // Aspire injects the real connection string via ConnectionStrings:redis; the

@@ -13,6 +13,10 @@ public sealed class AdminBffOptions
     public required string GameUrl { get; init; }
     public required string NotificationUrl { get; init; }
 
+    /// <summary>The user BFF's base address — fanned out in the admin version matrix (it is a
+    /// deployable service too). The admin BFF reports its own version in-process, not via this.</summary>
+    public required string UserBffUrl { get; init; }
+
     public required string Authority { get; init; }
     public required string ClientId { get; init; }
     public required string ClientSecret { get; init; }
