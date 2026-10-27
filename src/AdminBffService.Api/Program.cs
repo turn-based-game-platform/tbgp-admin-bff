@@ -18,6 +18,10 @@ try
 
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddPlatformOpenApi();
+
+    // The one platform JSON policy for every channel here — HTTP and the server-side session store. A
+    // central override, if ever needed, goes here and nowhere else.
+    builder.Services.AddPlatformJson();
     builder.Services.AddPlatformWeb();
     builder.Services.AddPlatformRateLimiting(builder.Configuration);
 
