@@ -33,7 +33,7 @@ try
         ?? throw new InvalidOperationException("Bff configuration section is required.");
 
     // Platform release version (the product bundle) reported in the admin version matrix; separate
-    // from this BFF's own build version. Source of truth is the BOM (RELEASE-TRAIN.md); set per deploy.
+    // from this BFF's own build version. Source of truth is the platform BOM (release-train.md); set per deploy.
     builder.Services.AddOptions<PlatformOptions>()
         .Bind(builder.Configuration.GetSection(PlatformOptions.SectionName))
         .ValidateOnStart();

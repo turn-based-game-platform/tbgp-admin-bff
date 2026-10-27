@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-10-27
+
+### Changed
+
+- **Reports platform release 0.3.0** in the admin version matrix `GET /api/admin/version` (`Platform:Version` was 0.2.0). Platform 0.3.0 is the virtual release that bundles the server-authoritative game redesign with the realtime per-player push; its authoritative record is the platform BOM (`release-train.md` in the architecture docs), which moved there from the aggregator root.
+
 ## [0.2.2] - 2026-10-27
 
 ### Changed
