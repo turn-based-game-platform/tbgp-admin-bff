@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dependencies
+
+- Bumped `Platform.Shared.*` to **1.9.0** (unified platform JSON policy; the BFF uses neither the message bus nor the shared cache — dependency bump only, no behavioural change).
+
 ## [0.2.1] - 2026-10-27
 
 ### Added
