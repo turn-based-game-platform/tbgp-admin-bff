@@ -21,6 +21,7 @@ A BFF is a thin proxy + aggregation service — **single project**, no Domain/Ap
 | `Auth/` | OpenIddict client flow, Redis session store, token refresh/revoke, login/logout endpoints |
 | `Proxy/` | YARP routes/clusters + Bearer token propagation + `platform.admin` scope enforcement |
 | `Dashboard/` | Composite `/api/admin/dashboard` endpoint (parallel downstream calls) |
+| `Versioning/` | `/api/admin/version` systems matrix (parallel fan-out + timeout + graceful degrade) |
 
 ## Auth Flow (blueprint §12.1-12.2)
 
@@ -41,6 +42,7 @@ A BFF is a thin proxy + aggregation service — **single project**, no Domain/Ap
 | `/api/admin/sessions/**` | Game Service admin endpoints |
 | `/hubs/notifications` | Notification Service (SignalR, admin:monitoring) |
 | `/api/admin/dashboard` | Composite (Identity + Game) |
+| `/api/admin/version` | Systems matrix — platform version + version/health of every deployable component |
 
 ## Build & Test
 
