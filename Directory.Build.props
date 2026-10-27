@@ -7,7 +7,7 @@
          library version. The platform release (the bundle of service versions) is tracked in the
          BOM at the aggregator root (RELEASE-TRAIN.md). Stamped into AssemblyInformationalVersion
          (<version>+<gitSha>) and served at GET /version. -->
-    <VersionPrefix>0.2.0</VersionPrefix>
+    <VersionPrefix>0.2.1</VersionPrefix>
   </PropertyGroup>
 
   <!-- Stamp the git commit into AssemblyInformationalVersion (<version>+<sha>) so GET /version

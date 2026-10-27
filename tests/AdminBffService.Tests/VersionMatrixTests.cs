@@ -25,4 +25,16 @@ public sealed class VersionMatrixTests
         dto.Degraded.Should().BeTrue();
         dto.UnavailableServices.Should().ContainSingle().Which.Should().Be("chat-service");
     }
+
+    [Test]
+    public void BuildSelfStatus_reports_the_admin_bff_in_process_as_healthy_with_a_version()
+    {
+        var self = VersionMatrixEndpoints.BuildSelfStatus("Production");
+
+        self.Service.Should().Be("admin-bff");
+        self.Health.Should().Be("healthy");
+        self.Version.Should().NotBeNull();
+        self.Version!.Service.Should().Be("admin-bff");
+        self.Version.Environment.Should().Be("Production");
+    }
 }

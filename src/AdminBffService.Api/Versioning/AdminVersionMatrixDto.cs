@@ -4,9 +4,10 @@ namespace TurnBasedGame.AdminBffService.Api.Versioning;
 
 /// <summary>
 /// Composite admin "systems" matrix (spec §6.3): the <see cref="Platform"/> release version (the
-/// product "bundle") plus each downstream service's own reported version AND health, a degraded flag
-/// and the services that did not answer at all. The platform version is NOT any single service's
-/// version; each BFF's own build version is served separately at its <c>/version</c> endpoint.
+/// product "bundle") plus every deployable component's own reported version AND health — the four
+/// backend services and the user BFF (fanned out over HTTP) and the admin BFF itself (read
+/// in-process) — a degraded flag, and the components that did not answer at all. The platform
+/// version is NOT any single component's version.
 /// </summary>
 public sealed record AdminVersionMatrixDto(
     string Platform,

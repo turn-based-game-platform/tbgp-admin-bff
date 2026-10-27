@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-10-27
+
+### Added
+
+- **BFFs in the admin version matrix** `GET /api/admin/version` — the matrix now covers every deployable component, not just the four backend services. The user BFF is fanned out over HTTP (new `Bff:UserBffUrl` config, `http://localhost:5200`), and the admin BFF reports its own version in-process (read from its entry assembly, always `healthy` — it is the one answering) rather than calling its own `/version` over HTTP.
+
 ## [0.2.0] - 2026-10-27
 
 ### Added
