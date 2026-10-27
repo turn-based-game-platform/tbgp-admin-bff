@@ -3,9 +3,9 @@ namespace TurnBasedGame.AdminBffService.Api;
 /// <summary>
 /// The platform release version (the product "bundle" version) this BFF reports in the admin version
 /// matrix. Separate from the BFF's own build version served at <c>/version</c>: this is the
-/// turn-based-game-platform release number, whose authoritative record is the BOM in
-/// <c>RELEASE-TRAIN.md</c>. Read from the "Platform" configuration section; set per deploy
-/// (pre-CD it is maintained by hand, matching the BOM).
+/// turn-based-game-platform release number, whose authoritative record is the platform BOM
+/// (<c>release-train.md</c> in the architecture docs). Read from the "Platform" configuration
+/// section; set per deploy (pre-CD it is maintained by hand, matching the BOM).
 /// </summary>
 public sealed class PlatformOptions
 {
