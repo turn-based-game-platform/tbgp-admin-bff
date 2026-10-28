@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Explicit nulls** (`Platform.Shared.*` **1.10.0**): the BFF's own responses (admin dashboard, version matrix) and its Redis session entries write a null property as `"field": null` instead of omitting it. Proxied responses are the services' own.
+
+### Dependencies
+
+- Bumped `Platform.Shared.*` to **1.10.0**, then **1.11.0**.
+
 ## [0.2.3] - 2026-10-27
 
 ### Changed
