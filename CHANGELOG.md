@@ -7,19 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **BFF session authentication — the default scheme; an admin session is required everywhere by default.** The session cookie names the server-side session in Redis, and a live session becomes the request's principal, carrying the scopes of its access token. Every route needs an admin session unless it says otherwise — the proxy routes, the notification hub and the BFF's own endpoints: no session → 401, a session without `platform.admin` → 403 (decided by the platform's admin requirement, the one the services apply), both with the platform problem body in the BFF; nothing reaches a service. Anonymous by declaration: `/login`, `/signin-oidc`, `/logout` and the process's own `/health`, `/ready`, `/version`.
+- **CSRF header on the API.** Every `/api` request must carry `X-CSRF: 1` (on top of the `SameSite=Strict` cookie); without it → 403 with `errorCode` `Bff.CsrfHeaderMissing`, and nothing is proxied.
+- **`GET /api/admin/systems` — the systems overview** (replaces `GET /api/admin/version`, new shape): the platform version (`platformVersion`) and, for every component — the four services, the user BFF and this BFF — its version, its readiness as its `/ready` reports it (`Ready`, `Degraded` while a soft dependency such as the broker is down, `Unready`, `Unreachable`) and the checks it listed; `degraded` is set when any component is not `Ready`. This BFF's own readiness comes from its own health checks, in-process (it was always reported healthy).
+
 ### Changed
 
-- **Explicit nulls** (`Platform.Shared.*` **1.10.0**): the BFF's own responses (admin dashboard, version matrix) and its Redis session entries write a null property as `"field": null` instead of omitting it. Proxied responses are the services' own.
+- **The error pipeline runs first.** `UsePlatformWeb()` now comes right after request logging (it ran last), so a failure anywhere below it and every bodyless error status (401, 403, 404, 429, 502) answer with `errorCode` + `traceId`.
+- **The proxy obtains the session's access token before forwarding**, as a step of the proxy pipeline (the transform only attaches it): an unreachable Identity Service during a refresh → 502 `General.UpstreamFailure` with the session kept; a refresh token the Identity Service rejects → 401, the session deleted and the cookie cleared. Before, every failure there was a bare 502.
+- **A crash at startup exits with a failure code** (it was logged and swallowed, so the orchestrator saw a clean exit).
+- **Explicit nulls** (`Platform.Shared.*` **1.10.0**): the BFF's own responses and its Redis session entries write a null property as `"field": null` instead of omitting it. Proxied responses are the services' own.
 - **Redis through the platform** (`AddPlatformRedis`): the sessions use the platform's one shared Redis connection, which also brings Redis's readiness check.
+
+### Removed
+
+- **The composite `/api/admin/dashboard`** (whole unpaginated player and session lists): the admin SPA composes its screens from the ordinary routes.
+- **The manual admin-scope checks** in the proxy transform and in the BFF's own endpoints — the default authorization policy decides once, for every route.
 
 ### Fixed
 
-- **`/ready` answered 500 and checked nothing.** It now checks Redis (`Platform.Shared.*` **1.13.0**). The version matrix showed every component unhealthy for the same reason; with the services on 1.13.0 it shows their real readiness (a component reporting `degraded` still reads as healthy here).
+- **The silent token refresh never worked.** The OpenIddict client did not enable the refresh grant, so once the access token neared expiry every proxied call failed (502) for as long as the session lived; a rejected refresh token would have failed the same way instead of ending the session.
+- **Logout with the Identity Service down** answered 500 and left the session alive. The session and the cookie now go first; revoking the refresh token is best effort.
+- **The notification hub could not be reached through the BFF.** The proxy route matched only the exact path `/hubs/notifications`, so a SignalR client's negotiation (`/hubs/notifications/negotiate`) got 404; the route now covers the whole hub path.
+- **`/ready` answered 500 and checked nothing.** It now checks Redis, the session store (`Platform.Shared.*` **1.13.0**): while Redis is down the BFF is unready (503) but alive.
+- **The version matrix misreported the components:** it showed every one unhealthy (every `/ready` answered 500 before `Platform.Shared.*` 1.13.0) and, reading only the status code, would have shown a degraded one as healthy. The systems overview reads the `/ready` body.
 
 ### Dependencies
 
 - Bumped `Platform.Shared.*` to **1.10.0**, then **1.11.0**, then **1.13.0**.
-- Dropped the tests' unused `Microsoft.Extensions.Caching.StackExchangeRedis`; the readiness test uses `Platform.Shared.Testing` and `Microsoft.AspNetCore.Mvc.Testing`.
+- Dropped the tests' unused `Microsoft.Extensions.Caching.StackExchangeRedis` and `NSubstitute` (the unit tests over a faked token service gave way to HTTP tests against a protocol-level stand-in for the Identity Service); the tests use `Platform.Shared.Testing` and `Microsoft.AspNetCore.Mvc.Testing`.
 
 ## [0.2.3] - 2026-10-27
 
