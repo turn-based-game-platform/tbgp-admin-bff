@@ -10,10 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Explicit nulls** (`Platform.Shared.*` **1.10.0**): the BFF's own responses (admin dashboard, version matrix) and its Redis session entries write a null property as `"field": null` instead of omitting it. Proxied responses are the services' own.
+- **Redis through the platform** (`AddPlatformRedis`): the sessions use the platform's one shared Redis connection, which also brings Redis's readiness check.
+
+### Fixed
+
+- **`/ready` answered 500 and checked nothing.** It now checks Redis (`Platform.Shared.*` **1.13.0**). The version matrix showed every component unhealthy for the same reason; with the services on 1.13.0 it shows their real readiness (a component reporting `degraded` still reads as healthy here).
 
 ### Dependencies
 
-- Bumped `Platform.Shared.*` to **1.10.0**, then **1.11.0**.
+- Bumped `Platform.Shared.*` to **1.10.0**, then **1.11.0**, then **1.13.0**.
+- Dropped the tests' unused `Microsoft.Extensions.Caching.StackExchangeRedis`; the readiness test uses `Platform.Shared.Testing` and `Microsoft.AspNetCore.Mvc.Testing`.
 
 ## [0.2.3] - 2026-10-27
 
