@@ -94,8 +94,9 @@ public static class AuthEndpoints
     }
 
     /// <summary>
-    /// Logout: delete the Redis session, revoke the refresh token at the Identity
-    /// Service, and clear the session cookie (blueprint §12.2).
+    /// Logout: delete the Redis session and clear the session cookie, then revoke the refresh token at the
+    /// Identity Service (blueprint §12.2). The session goes first, so the admin is signed out here even when the
+    /// Identity Service cannot be reached; the revocation is best effort.
     /// </summary>
     private static async Task<IResult> Logout(
         HttpContext httpContext,
@@ -104,18 +105,19 @@ public static class AuthEndpoints
         CancellationToken ct)
     {
         var sessionId = httpContext.Request.Cookies[SessionCookieName];
-        if (sessionId is not null)
+        httpContext.Response.Cookies.Delete(SessionCookieName);
+        if (sessionId is null)
         {
-            var session = await sessionStore.GetAsync(sessionId, ct);
-            if (session is not null)
-            {
-                await tokenService.RevokeAsync(session, ct);
-            }
-
-            await sessionStore.DeleteAsync(sessionId, ct);
+            return Results.Ok();
         }
 
-        httpContext.Response.Cookies.Delete(SessionCookieName);
+        var session = await sessionStore.GetAsync(sessionId, ct);
+        await sessionStore.DeleteAsync(sessionId, ct);
+        if (session is not null)
+        {
+            await tokenService.RevokeAsync(session, ct);
+        }
+
         return Results.Ok();
     }
 }
