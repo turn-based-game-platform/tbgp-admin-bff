@@ -1,4 +1,5 @@
 using OpenIddict.Client;
+using Platform.Shared.Caching;
 using Platform.Shared.Web;
 using Serilog;
 using TurnBasedGame.AdminBffService.Api;
@@ -38,14 +39,10 @@ try
         .Bind(builder.Configuration.GetSection(PlatformOptions.SectionName))
         .ValidateOnStart();
 
-    // Server-side BFF sessions in Redis (sliding expiration).
-    // Aspire injects the real connection string via ConnectionStrings:redis; the
-    // Redis:ConnectionString setting (appsettings) is the fallback for non-Aspire runs.
-    var redisConnection = builder.Configuration.GetConnectionString("redis")
-        ?? builder.Configuration["Redis:ConnectionString"]
-        ?? throw new InvalidOperationException("Redis connection string is required.");
-    builder.Services.AddStackExchangeRedisCache(options =>
-        options.Configuration = redisConnection);
+    // Shared Redis: one pooled connection serving IDistributedCache (server-side BFF
+    // sessions, sliding expiration) and Redis's readiness check. Aspire injects
+    // ConnectionStrings:redis; Redis:ConnectionString (appsettings) is the non-Aspire fallback.
+    builder.Services.AddPlatformRedis(builder.Configuration);
     builder.Services.AddScoped<ISessionStore, RedisSessionStore>();
     // Scoped: TokenService depends on the scoped OpenIddictClientService.
     builder.Services.AddScoped<ITokenService, TokenService>();
