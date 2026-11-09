@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Platform.Shared.Caching;
 using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Testing;
@@ -402,6 +405,53 @@ public sealed class BffAccessTests
         (await AdminBff.GetSessionAsync(_bffWithIdentityDown, secret)).Should().BeNull();
         response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;"));
     }
+
+    // ── the milestones in the log ────────────────────────────────────────────────────────────────
+
+    [Test]
+    public async Task SigningInAndOut_ShouldWriteALineEach_NamingTheSession_NeverItsSecret()
+    {
+        TestLog.Arrange("an admin of a known account who has signed in");
+        Identity.Subject = Guid.CreateVersion7().ToString();
+        Identity.AccessTokenAtSignIn = AdminBff.AdminAccessToken;
+        var (browser, secret) = await AdminBff.SignInAsync(Bff);
+        var session = await AdminBff.GetSessionAsync(Bff, secret);
+
+        TestLog.Act("the admin signs out");
+        using (browser)
+        {
+            (await browser.PostAsync("/logout", content: null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        TestLog.Assert("one line each, the account on the sign-in; the cookie's secret in no line");
+        var signedIn = Lines(nameof(BffLog.SignedIn), session!.SessionId).Should().ContainSingle().Subject;
+        signedIn.Level.Should().Be(LogLevel.Information);
+        signedIn.StructuredState.Should().Contain(new KeyValuePair<string, string?>("UserId", Identity.Subject));
+        Lines(nameof(BffLog.SignedOut), session.SessionId).Should().ContainSingle();
+        Bff.Services.GetFakeLogCollector().GetSnapshot().Should().NotContain(record => record.Message.Contains(secret));
+    }
+
+    [Test]
+    public async Task ARejectedRefreshToken_ShouldWriteThatTheSessionEnded()
+    {
+        TestLog.Arrange("a session near expiry whose refresh token the Identity Service rejects");
+        Identity.RejectRefreshTokens = true;
+        var secret = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
+        var session = await AdminBff.GetSessionAsync(Bff, secret);
+        using var client = AdminBff.Client(Bff, secret);
+
+        TestLog.Act("the admin calls a proxied route");
+        await client.GetAsync("/api/admin/players");
+
+        TestLog.Assert("one line naming the session");
+        Lines(nameof(BffLog.SessionClosed), session!.SessionId).Should().ContainSingle()
+            .Which.Level.Should().Be(LogLevel.Information);
+    }
+
+    private static List<FakeLogRecord> Lines(string name, string sessionId) =>
+        [.. Bff.Services.GetFakeLogCollector().GetSnapshot().Where(record => record.Id.Name == name
+            && record.StructuredState != null
+            && record.StructuredState.Contains(new KeyValuePair<string, string?>("SessionId", sessionId)))];
 
     // ── the session store fails ──────────────────────────────────────────────────────────────────
 

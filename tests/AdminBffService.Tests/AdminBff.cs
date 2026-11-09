@@ -54,6 +54,7 @@ public static class AdminBff
             }
 
             builder.ConfigureLogging(logging => logging.AddPlatformTestLogging());
+            builder.ConfigureServices(services => services.AddLogging(logging => logging.AddFakeLogging()));
         });
     }
 

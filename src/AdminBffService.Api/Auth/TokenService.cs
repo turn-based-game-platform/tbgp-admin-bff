@@ -80,7 +80,7 @@ public sealed class TokenService(
         {
             // Best effort (RFC 7009): the session is already deleted here; an unrevoked refresh token only
             // lives until it expires.
-            logger.LogWarning(ex, "Could not revoke the refresh token of session {SessionId}", session.SessionId);
+            BffLog.RevocationFailed(logger, ex, session.SessionId);
         }
     }
 
@@ -111,8 +111,7 @@ public sealed class TokenService(
         }
         catch (OpenIddictExceptions.ProtocolException ex) when (ex.Error == OpenIddictConstants.Errors.InvalidGrant)
         {
-            logger.LogInformation("The refresh token of session {SessionId} was rejected ({Description})",
-                session.SessionId, ex.ErrorDescription);
+            BffLog.SessionClosed(logger, session.SessionId);
             return null;
         }
         catch (Exception ex) when (ex is OpenIddictExceptions.ProtocolException or HttpRequestException)
