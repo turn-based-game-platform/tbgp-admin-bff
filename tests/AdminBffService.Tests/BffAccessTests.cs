@@ -112,6 +112,45 @@ public sealed class BffAccessTests
         response.Headers.Location!.AbsoluteUri.Should().StartWith(new Uri(Identity.BaseAddress, "connect/authorize").AbsoluteUri);
     }
 
+    [Test]
+    public async Task SignIn_ShouldKeepTheAccessTokensOwnExpiry()
+    {
+        TestLog.Arrange("the Identity Service issues access tokens for five minutes, as the platform does");
+        Identity.AccessTokenLifetime = TimeSpan.FromMinutes(5);
+        Identity.AccessTokenAtSignIn = AdminBff.AdminAccessToken;
+
+        TestLog.Act("the admin goes through the whole sign-in flow");
+        var (browser, sessionId) = await AdminBff.SignInAsync(Bff);
+        browser.Dispose();
+
+        TestLog.Assert("a session with the tokens of the exchange, expiring when the access token does");
+        var session = await AdminBff.GetSessionAsync(Bff, sessionId);
+        session!.AccessToken.Should().Be(AdminBff.AdminAccessToken);
+        session.RefreshToken.Should().Be(FakeIdentityServer.SignedInRefreshToken);
+        session.UserId.Should().Be(Identity.Subject);
+        session.AccessTokenExpiresAtUtc.Should().BeCloseTo(DateTimeOffset.UtcNow.AddMinutes(5), TimeSpan.FromSeconds(30));
+    }
+
+    [Test]
+    public async Task ASignedInAdmin_ShouldPassThePolicy_ByTheScopesOfTheIssuedToken()
+    {
+        TestLog.Arrange("the Identity Service signs an admin in");
+        Identity.AccessTokenAtSignIn = AdminBff.AdminAccessToken;
+
+        TestLog.Act("the admin signs in and calls a proxied API route with nothing but the browser's cookie");
+        var (browser, _) = await AdminBff.SignInAsync(Bff);
+        using (browser)
+        {
+            browser.DefaultRequestHeaders.Add(CsrfHeaderMiddleware.HeaderName, CsrfHeaderMiddleware.HeaderValue);
+            var response = await browser.GetAsync("/api/admin/players");
+
+            TestLog.Assert("the policy let the admin through; the service received the token of the exchange");
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            Components.Forwarded.Should().Equal(
+                new ForwardedRequest("identity", "GET", "/admin/players", $"Bearer {AdminBff.AdminAccessToken}"));
+        }
+    }
+
     // ── CSRF header ──────────────────────────────────────────────────────────────────────────────
 
     [Test]
@@ -192,6 +231,23 @@ public sealed class BffAccessTests
         var stored = await AdminBff.GetSessionAsync(Bff, sessionId);
         stored!.AccessToken.Should().Be(FakeIdentityServer.RefreshedAccessToken);
         stored.RefreshToken.Should().Be(FakeIdentityServer.RotatedRefreshToken);
+    }
+
+    [Test]
+    public async Task AfterARefresh_TheScopesOfTheNewToken_ShouldDecide()
+    {
+        TestLog.Arrange("an admin near expiry; the Identity Service refreshes to a token without the admin scope");
+        Identity.AccessTokenAtRefresh = AdminBff.PlayerAccessToken;
+        var sessionId = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
+        using var client = AdminBff.Client(Bff, sessionId);
+
+        TestLog.Act("two calls: the first refreshes the token, the second is read with the new one");
+        var first = await client.GetAsync("/api/admin/players");
+        var second = await client.GetAsync("/api/admin/players");
+
+        TestLog.Assert("the first passes on the old token's scopes, the second is refused on the new one's");
+        first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+        await AdminBff.ShouldBeProblem(second, HttpStatusCode.Forbidden, "General.Forbidden");
     }
 
     [Test]

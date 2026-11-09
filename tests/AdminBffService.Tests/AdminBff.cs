@@ -46,6 +46,7 @@ public static class AdminBff
             builder.UseSetting("Bff:GameUrl", components.UrlOf("game"));
             builder.UseSetting("Bff:NotificationUrl", components.UrlOf("notification"));
             builder.UseSetting("Bff:UserBffUrl", components.UrlOf("user-bff"));
+            builder.UseSetting("Bff:RedirectUri", "https://localhost/signin-oidc");
             builder.UseSetting("Platform:Version", PlatformVersion);
             builder.ConfigureLogging(logging => logging.AddPlatformTestLogging());
         });
@@ -74,6 +75,25 @@ public static class AdminBff
         }
 
         return client;
+    }
+
+    /// <summary>The whole sign-in flow, as a browser goes through it; the browser keeps its cookies.</summary>
+    public static async Task<(HttpClient Browser, string SessionId)> SignInAsync(WebApplicationFactory<Program> bff)
+    {
+        var browser = bff.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost")
+        });
+        using var identityPage = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+
+        var login = await browser.GetAsync("/login");
+        var authorized = await identityPage.GetAsync(login.Headers.Location);
+        var callback = await browser.GetAsync(authorized.Headers.Location);
+
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
+        var cookie = callback.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}="));
+        return (browser, cookie.Split(';')[0].Split('=')[1]);
     }
 
     /// <summary>Stores a session as the sign-in flow would and returns its id.</summary>

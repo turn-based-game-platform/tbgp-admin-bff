@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using OpenIddict.Abstractions;
@@ -71,7 +72,7 @@ public static class AuthEndpoints
             SessionId = Guid.CreateVersion7().ToString("N"),
             AccessToken = accessToken,
             RefreshToken = refreshToken,
-            AccessTokenExpiresAtUtc = result.Properties?.ExpiresUtc ?? DateTimeOffset.UtcNow.AddMinutes(5),
+            AccessTokenExpiresAtUtc = AccessTokenExpiry(tokens),
             RefreshTokenExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(14),
             UserId = userId
         };
@@ -91,6 +92,20 @@ public static class AuthEndpoints
             });
 
         return Results.Redirect("/");
+    }
+
+    /// <summary>
+    /// When the access token of the exchange expires, from the token response's <c>expires_in</c>. Not the
+    /// ticket's <c>ExpiresUtc</c>: that is the expiry of OpenIddict's state token, 15 minutes from the challenge.
+    /// </summary>
+    private static DateTimeOffset AccessTokenExpiry(List<AuthenticationToken> tokens)
+    {
+        var expiry = tokens
+            .FirstOrDefault(t => t.Name == OpenIddictClientAspNetCoreConstants.Tokens.BackchannelAccessTokenExpirationDate)?.Value;
+
+        return expiry is null
+            ? DateTimeOffset.UtcNow.AddMinutes(5)
+            : DateTimeOffset.Parse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
     }
 
     /// <summary>
