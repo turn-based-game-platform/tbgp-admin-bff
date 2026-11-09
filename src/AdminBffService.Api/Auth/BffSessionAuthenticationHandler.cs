@@ -9,8 +9,8 @@ namespace TurnBasedGame.AdminBffService.Api.Auth;
 
 /// <summary>
 /// The BFF's own authentication scheme and the default one: the session cookie names a server-side session
-/// in Redis, and a live session becomes the request's principal — the subject (the player id) and one
-/// <c>scope</c> claim per scope of the session's access token, so the platform's admin requirement decides
+/// in Redis, and a live session becomes the request's principal — the subject (the player id) and the
+/// <c>scope</c> claims of the session's access token, so the platform's admin requirement decides
 /// on the same scopes the services check. No cookie or no session → no result, so the default authorization
 /// policy answers 401 before any endpoint or proxy route runs. A failing session store is not swallowed: it
 /// surfaces through the platform error middleware as a typed error. The loaded session rides on the request
@@ -42,7 +42,7 @@ public sealed class BffSessionAuthenticationHandler(
         Context.SetBffSession(session);
 
         var claims = new List<Claim> { new(OpenIddictConstants.Claims.Subject, session.UserId) };
-        claims.AddRange(ScopesOf(session.AccessToken).Select(scope => new Claim(OpenIddictConstants.Claims.Scope, scope)));
+        claims.AddRange(ScopeClaimsOf(session.AccessToken));
 
         var identity = new ClaimsIdentity(
             claims,
@@ -53,21 +53,16 @@ public sealed class BffSessionAuthenticationHandler(
     }
 
     /// <summary>
-    /// The scopes the access token was issued with — one space-delimited <c>scope</c> claim or several of them.
-    /// The token is read, not validated: it came from the Identity Service over the back channel and never left
-    /// the server-side session store. A token that cannot be read grants no scope.
+    /// The <c>scope</c> claims of the access token as it carries them; the platform reads either form, one
+    /// space-delimited claim or one claim per scope (<c>HasScope</c>). The token is read, not validated: it came
+    /// from the Identity Service over the back channel and never left the server-side session store. A token that
+    /// cannot be read grants no scope.
     /// </summary>
-    private static IEnumerable<string> ScopesOf(string accessToken)
+    private static IEnumerable<Claim> ScopeClaimsOf(string accessToken)
     {
         var handler = new JsonWebTokenHandler();
-        if (!handler.CanReadToken(accessToken))
-        {
-            return [];
-        }
-
-        return handler.ReadJsonWebToken(accessToken).Claims
-            .Where(claim => claim.Type == OpenIddictConstants.Claims.Scope)
-            .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            .Distinct(StringComparer.Ordinal);
+        return handler.CanReadToken(accessToken)
+            ? handler.ReadJsonWebToken(accessToken).Claims.Where(claim => claim.Type == OpenIddictConstants.Claims.Scope)
+            : [];
     }
 }
