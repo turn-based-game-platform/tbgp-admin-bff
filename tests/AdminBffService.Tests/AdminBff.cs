@@ -31,9 +31,9 @@ public static class AdminBff
 
     /// <summary>
     /// The BFF with its session store at <paramref name="redis"/>, its authority at <paramref name="authority"/>
-    /// and every component behind <see cref="TestEnvironment.Components"/>.
+    /// and every component behind <see cref="TestEnvironment.Components"/>; <paramref name="settings"/> override the rest.
     /// </summary>
-    public static WebApplicationFactory<Program> Create(string redis, string authority)
+    public static WebApplicationFactory<Program> Create(string redis, string authority, params (string Key, string Value)[] settings)
     {
         var components = TestEnvironment.Components;
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -48,6 +48,11 @@ public static class AdminBff
             builder.UseSetting("Bff:UserBffUrl", components.UrlOf("user-bff"));
             builder.UseSetting("Bff:RedirectUri", "https://localhost/signin-oidc");
             builder.UseSetting("Platform:Version", PlatformVersion);
+            foreach (var (key, value) in settings)
+            {
+                builder.UseSetting(key, value);
+            }
+
             builder.ConfigureLogging(logging => logging.AddPlatformTestLogging());
         });
     }

@@ -345,6 +345,29 @@ public sealed class BffAccessTests
         (await AdminBff.GetSessionAsync(_bffWithIdentityDown, secret)).Should().NotBeNull();
     }
 
+    // ── the limit of reads ───────────────────────────────────────────────────────────────────────
+
+    [Test]
+    public async Task ReadsOverTheLimit_ShouldBe429_WithRetryAfter()
+    {
+        TestLog.Arrange("a BFF that allows two reads a minute, and a signed-in admin");
+        await using var bff = AdminBff.Create(
+            TestEnvironment.Redis.GetConnectionString(), Identity.BaseAddress.AbsoluteUri,
+            ("RateLimiting:ReadPermitLimit", "2"));
+        using var client = AdminBff.Client(bff, await AdminBff.SeedSessionAsync(bff, AdminBff.AdminAccessToken));
+
+        TestLog.Act("the admin reads three times");
+        var first = await client.GetAsync("/api/admin/players");
+        var second = await client.GetAsync("/api/admin/players");
+        var third = await client.GetAsync("/api/admin/players");
+
+        TestLog.Assert("two pass, the third is refused and told when to come back");
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        second.StatusCode.Should().Be(HttpStatusCode.OK);
+        await AdminBff.ShouldBeProblem(third, HttpStatusCode.TooManyRequests, "General.TooManyRequests");
+        third.Headers.RetryAfter.Should().NotBeNull();
+    }
+
     // ── logout ───────────────────────────────────────────────────────────────────────────────────
 
     [Test]
