@@ -40,6 +40,7 @@ public sealed class SystemsOverviewTests
         Component(overview, "identity-service").Version!.Version.Should().Be(FakeComponents.Version);
         Component(overview, "identity-service").Checks.Should().Equal(new ReadinessCheck("postgres", HealthStatus.Healthy));
         Component(overview, "admin-bff").Version!.Service.Should().Be("admin-bff");
+        Component(overview, "admin-bff").Version!.BuildTimeUtc.Should().NotBeNull("it states itself as its own /version does");
         Component(overview, "admin-bff").Checks.Should().Equal(new ReadinessCheck(RedisReadinessCheck.Name, HealthStatus.Healthy));
     }
 

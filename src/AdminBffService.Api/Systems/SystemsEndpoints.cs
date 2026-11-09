@@ -1,5 +1,4 @@
 using System.Net;
-using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -20,9 +19,6 @@ public static class SystemsEndpoints
     public const string HttpClientName = "systems";
 
     private const string SelfName = "admin-bff";
-
-    // The status the platform's /ready writes while a soft dependency fails.
-    private const string DegradedStatus = "degraded";
 
     // How long one call to a component may take — above the platform's 3 s bound on each readiness check.
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(5);
@@ -105,7 +101,7 @@ public static class SystemsEndpoints
             if (response.StatusCode == HttpStatusCode.OK)
             {
                 var report = await ReadAsync<ReadinessReport>(response, jsonOptions, timeout.Token);
-                var health = report?.Status == DegradedStatus ? ComponentHealth.Degraded : ComponentHealth.Ready;
+                var health = report?.Status == ReadinessReport.Degraded ? ComponentHealth.Degraded : ComponentHealth.Ready;
                 return (health, report?.Checks ?? []);
             }
 
@@ -118,33 +114,20 @@ public static class SystemsEndpoints
         }
     }
 
+    // This BFF's own state, exactly as its own /ready and /version state it.
     private static async Task<ComponentStatusDto> GetSelfAsync(
         HealthCheckService healthChecks, string environment, CancellationToken ct)
     {
-        var report = await healthChecks.CheckHealthAsync(ct);
-        var checks = report.Entries
-            .Select(entry => new ReadinessCheck(entry.Key, entry.Value.Status))
-            .OrderBy(check => check.Name, StringComparer.Ordinal)
-            .ToList();
+        var report = (await healthChecks.CheckHealthAsync(ct)).ToReadinessReport();
         var health = report.Status switch
         {
-            HealthStatus.Healthy => ComponentHealth.Ready,
-            HealthStatus.Degraded => ComponentHealth.Degraded,
+            ReadinessReport.Ready => ComponentHealth.Ready,
+            ReadinessReport.Degraded => ComponentHealth.Degraded,
             _ => ComponentHealth.Unready
         };
+        var version = PlatformVersionInfo.FromAssembly(typeof(SystemsEndpoints).Assembly, SelfName, environment);
 
-        return new ComponentStatusDto(SelfName, SelfVersion(environment), health, checks);
-    }
-
-    // This BFF's own build version, from its assembly (stamped by CI as <version>+<gitSha>).
-    private static PlatformVersionInfo SelfVersion(string environment)
-    {
-        var assembly = typeof(SystemsEndpoints).Assembly;
-        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? assembly.GetName().Version?.ToString()
-            ?? "0.0.0";
-        var (version, commit) = VersionExtensions.ParseInformationalVersion(informational);
-        return new PlatformVersionInfo(SelfName, version, commit, null, environment);
+        return new ComponentStatusDto(SelfName, version, health, report.Checks);
     }
 
     // A body that is not the expected JSON is ignored: the status code already said what matters.
