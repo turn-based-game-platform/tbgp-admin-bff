@@ -6,9 +6,9 @@
 
   <ItemGroup>
     <!-- Platform Shared -->
-    <PackageVersion Include="Platform.Shared.Web" Version="1.13.0" />
-    <PackageVersion Include="Platform.Shared.Security" Version="1.13.0" />
-    <PackageVersion Include="Platform.Shared.Caching" Version="1.13.0" />
+    <PackageVersion Include="Platform.Shared.Web" Version="1.22.0" />
+    <PackageVersion Include="Platform.Shared.Security" Version="1.22.0" />
+    <PackageVersion Include="Platform.Shared.Caching" Version="1.22.0" />
 
     <!-- ASP.NET Core -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
@@ -42,6 +42,6 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
     <PackageVersion Include="Testcontainers.Redis" Version="4.16.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.13" />
-    <PackageVersion Include="Platform.Shared.Testing" Version="1.13.0" />
+    <PackageVersion Include="Platform.Shared.Testing" Version="1.22.0" />
   </ItemGroup>
 </Project>

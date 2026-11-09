@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.Testing;
+using Platform.Shared.Testing;
 using Testcontainers.Redis;
 
 namespace TurnBasedGame.AdminBffService.Tests;
@@ -19,7 +20,7 @@ public sealed class TestEnvironment
     [OneTimeSetUp]
     public async Task StartAsync()
     {
-        Redis = new RedisBuilder("redis:7-alpine").Build();
+        Redis = new RedisBuilder(TestImages.Redis).Build();
         await Redis.StartAsync();
         Identity = await FakeIdentityServer.StartAsync();
         Components = await FakeComponents.StartAsync();
