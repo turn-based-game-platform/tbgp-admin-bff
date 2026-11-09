@@ -20,22 +20,22 @@ public sealed class RedisSessionStore(
         SlidingExpiration = options.Value.SessionSlidingExpiration
     };
 
-    public async Task<BffSession?> GetAsync(string sessionId, CancellationToken ct = default)
+    public async Task<BffSession?> GetAsync(string storeKey, CancellationToken ct = default)
     {
-        var json = await cache.GetStringAsync(Key(sessionId), ct);
+        var json = await cache.GetStringAsync(Key(storeKey), ct);
         return json is null ? null : JsonSerializer.Deserialize<BffSession>(json, jsonOptions);
     }
 
     public async Task SaveAsync(BffSession session, CancellationToken ct = default)
     {
         var json = JsonSerializer.Serialize(session, jsonOptions);
-        await cache.SetStringAsync(Key(session.SessionId), json, CacheOptions, ct);
+        await cache.SetStringAsync(Key(session.StoreKey), json, CacheOptions, ct);
     }
 
-    public async Task DeleteAsync(string sessionId, CancellationToken ct = default)
+    public async Task DeleteAsync(string storeKey, CancellationToken ct = default)
     {
-        await cache.RemoveAsync(Key(sessionId), ct);
+        await cache.RemoveAsync(Key(storeKey), ct);
     }
 
-    private static string Key(string sessionId) => $"admin-bff:session:{sessionId}";
+    private static string Key(string storeKey) => $"admin-bff:session:{storeKey}";
 }

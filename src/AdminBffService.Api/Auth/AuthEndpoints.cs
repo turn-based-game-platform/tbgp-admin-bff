@@ -38,7 +38,7 @@ public static class AuthEndpoints
     /// <summary>
     /// OAuth callback. OpenIddict has already validated the authorization response
     /// and exchanged the code for tokens. We read the tokens, persist them in Redis
-    /// keyed by a new random SessionId, and set the HttpOnly session cookie.
+    /// under the hash of a new random secret, and set that secret as the HttpOnly session cookie.
     /// </summary>
     private static async Task<IResult> SignInOidc(
         HttpContext httpContext,
@@ -67,9 +67,11 @@ public static class AuthEndpoints
             ?? result.Principal.FindFirstValue(OpenIddictConstants.Claims.Subject)
             ?? string.Empty;
 
+        var secret = SessionSecret.Create();
         var session = new BffSession
         {
             SessionId = Guid.CreateVersion7().ToString("N"),
+            StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = accessToken,
             RefreshToken = refreshToken,
             AccessTokenExpiresAtUtc = AccessTokenExpiry(tokens),
@@ -80,7 +82,7 @@ public static class AuthEndpoints
 
         httpContext.Response.Cookies.Append(
             SessionCookieName,
-            session.SessionId,
+            secret,
             new CookieOptions
             {
                 HttpOnly = true,
@@ -118,15 +120,16 @@ public static class AuthEndpoints
         ITokenService tokenService,
         CancellationToken ct)
     {
-        var sessionId = httpContext.Request.Cookies[SessionCookieName];
+        var secret = httpContext.Request.Cookies[SessionCookieName];
         httpContext.Response.Cookies.Delete(SessionCookieName);
-        if (sessionId is null)
+        if (secret is null)
         {
             return Results.Ok();
         }
 
-        var session = await sessionStore.GetAsync(sessionId, ct);
-        await sessionStore.DeleteAsync(sessionId, ct);
+        var storeKey = SessionSecret.StoreKeyOf(secret);
+        var session = await sessionStore.GetAsync(storeKey, ct);
+        await sessionStore.DeleteAsync(storeKey, ct);
         if (session is not null)
         {
             await tokenService.RevokeAsync(session, ct);

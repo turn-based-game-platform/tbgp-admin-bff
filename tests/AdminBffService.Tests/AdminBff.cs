@@ -56,7 +56,7 @@ public static class AdminBff
     /// A client of the BFF over HTTPS (the OpenIddict client refuses the sign-in flow over plain HTTP outside
     /// Development), with the session cookie and the CSRF header the admin SPA would send.
     /// </summary>
-    public static HttpClient Client(WebApplicationFactory<Program> bff, string? sessionId = null, bool csrf = true)
+    public static HttpClient Client(WebApplicationFactory<Program> bff, string? secret = null, bool csrf = true)
     {
         var client = bff.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -64,9 +64,9 @@ public static class AdminBff
             BaseAddress = new Uri("https://localhost")
         });
 
-        if (sessionId is not null)
+        if (secret is not null)
         {
-            client.DefaultRequestHeaders.Add("Cookie", $"{AuthEndpoints.SessionCookieName}={sessionId}");
+            client.DefaultRequestHeaders.Add("Cookie", $"{AuthEndpoints.SessionCookieName}={secret}");
         }
 
         if (csrf)
@@ -78,7 +78,7 @@ public static class AdminBff
     }
 
     /// <summary>The whole sign-in flow, as a browser goes through it; the browser keeps its cookies.</summary>
-    public static async Task<(HttpClient Browser, string SessionId)> SignInAsync(WebApplicationFactory<Program> bff)
+    public static async Task<(HttpClient Browser, string Secret)> SignInAsync(WebApplicationFactory<Program> bff)
     {
         var browser = bff.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -96,13 +96,15 @@ public static class AdminBff
         return (browser, cookie.Split(';')[0].Split('=')[1]);
     }
 
-    /// <summary>Stores a session as the sign-in flow would and returns its id.</summary>
+    /// <summary>Stores a session as the sign-in flow would and returns the secret its cookie would hold.</summary>
     public static async Task<string> SeedSessionAsync(
         WebApplicationFactory<Program> bff, string accessToken, TimeSpan? accessTokenExpiresIn = null)
     {
+        var secret = SessionSecret.Create();
         var session = new BffSession
         {
             SessionId = Guid.CreateVersion7().ToString("N"),
+            StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = accessToken,
             RefreshToken = SessionRefreshToken,
             AccessTokenExpiresAtUtc = DateTimeOffset.UtcNow.Add(accessTokenExpiresIn ?? TimeSpan.FromHours(1)),
@@ -111,13 +113,13 @@ public static class AdminBff
 
         using var scope = bff.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISessionStore>().SaveAsync(session);
-        return session.SessionId;
+        return secret;
     }
 
-    public static async Task<BffSession?> GetSessionAsync(WebApplicationFactory<Program> bff, string sessionId)
+    public static async Task<BffSession?> GetSessionAsync(WebApplicationFactory<Program> bff, string secret)
     {
         using var scope = bff.Services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<ISessionStore>().GetAsync(sessionId);
+        return await scope.ServiceProvider.GetRequiredService<ISessionStore>().GetAsync(SessionSecret.StoreKeyOf(secret));
     }
 
     public static async Task ShouldBeProblem(HttpResponseMessage response, HttpStatusCode status, string errorCode)

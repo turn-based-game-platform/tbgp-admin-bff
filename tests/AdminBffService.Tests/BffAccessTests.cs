@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Platform.Shared.Caching;
@@ -120,11 +121,11 @@ public sealed class BffAccessTests
         Identity.AccessTokenAtSignIn = AdminBff.AdminAccessToken;
 
         TestLog.Act("the admin goes through the whole sign-in flow");
-        var (browser, sessionId) = await AdminBff.SignInAsync(Bff);
+        var (browser, secret) = await AdminBff.SignInAsync(Bff);
         browser.Dispose();
 
         TestLog.Assert("a session with the tokens of the exchange, expiring when the access token does");
-        var session = await AdminBff.GetSessionAsync(Bff, sessionId);
+        var session = await AdminBff.GetSessionAsync(Bff, secret);
         session!.AccessToken.Should().Be(AdminBff.AdminAccessToken);
         session.RefreshToken.Should().Be(FakeIdentityServer.SignedInRefreshToken);
         session.UserId.Should().Be(Identity.Subject);
@@ -149,6 +150,38 @@ public sealed class BffAccessTests
             Components.Forwarded.Should().Equal(
                 new ForwardedRequest("identity", "GET", "/admin/players", $"Bearer {AdminBff.AdminAccessToken}"));
         }
+    }
+
+    [Test]
+    public async Task TheCookie_ShouldHoldASecret_ThatOpensTheSession_AndTheServerDoesNotKeep()
+    {
+        TestLog.Arrange("an admin who has signed in");
+        Identity.AccessTokenAtSignIn = AdminBff.AdminAccessToken;
+        var (browser, secret) = await AdminBff.SignInAsync(Bff);
+        using (browser)
+        {
+            browser.DefaultRequestHeaders.Add(CsrfHeaderMiddleware.HeaderName, CsrfHeaderMiddleware.HeaderValue);
+
+            TestLog.Act("the browser calls the API with nothing but its cookie");
+            var response = await browser.GetAsync("/api/admin/systems");
+
+            TestLog.Assert("the session opens; its id is a UUIDv7 of its own, its key the hash, the secret stored nowhere");
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            var session = await AdminBff.GetSessionAsync(Bff, secret);
+            Guid.Parse(session!.SessionId).Version.Should().Be(7);
+            session.StoreKey.Should().Be(SessionSecret.StoreKeyOf(secret));
+            JsonSerializer.Serialize(session).Should().NotContain(secret);
+        }
+    }
+
+    [Test]
+    public async Task AnUnknownCookie_ShouldBe401()
+    {
+        using var client = AdminBff.Client(Bff, SessionSecret.Create());
+
+        var response = await client.GetAsync("/api/admin/systems");
+
+        await AdminBff.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "General.Unauthorized");
     }
 
     // ── CSRF header ──────────────────────────────────────────────────────────────────────────────
@@ -245,8 +278,8 @@ public sealed class BffAccessTests
     public async Task ProxiedCall_NearExpiry_ShouldRefreshTheTokenFirst()
     {
         TestLog.Arrange("a signed-in admin whose access token expires within the refresh window");
-        var sessionId = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
-        using var client = AdminBff.Client(Bff, sessionId);
+        var secret = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
+        using var client = AdminBff.Client(Bff, secret);
 
         TestLog.Act("the admin calls a proxied API route");
         var response = await client.GetAsync("/api/admin/players");
@@ -256,7 +289,7 @@ public sealed class BffAccessTests
         Identity.RefreshRequests.Should().Equal(AdminBff.SessionRefreshToken);
         Components.Forwarded.Select(request => request.Authorization)
             .Should().Equal($"Bearer {FakeIdentityServer.RefreshedAccessToken}");
-        var stored = await AdminBff.GetSessionAsync(Bff, sessionId);
+        var stored = await AdminBff.GetSessionAsync(Bff, secret);
         stored!.AccessToken.Should().Be(FakeIdentityServer.RefreshedAccessToken);
         stored.RefreshToken.Should().Be(FakeIdentityServer.RotatedRefreshToken);
     }
@@ -266,8 +299,8 @@ public sealed class BffAccessTests
     {
         TestLog.Arrange("an admin near expiry; the Identity Service refreshes to a token without the admin scope");
         Identity.AccessTokenAtRefresh = AdminBff.PlayerAccessToken;
-        var sessionId = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
-        using var client = AdminBff.Client(Bff, sessionId);
+        var secret = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
+        using var client = AdminBff.Client(Bff, secret);
 
         TestLog.Act("two calls: the first refreshes the token, the second is read with the new one");
         var first = await client.GetAsync("/api/admin/players");
@@ -283,15 +316,15 @@ public sealed class BffAccessTests
     {
         TestLog.Arrange("a signed-in admin near expiry whose refresh token the Identity Service rejects");
         Identity.RejectRefreshTokens = true;
-        var sessionId = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
-        using var client = AdminBff.Client(Bff, sessionId);
+        var secret = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
+        using var client = AdminBff.Client(Bff, secret);
 
         TestLog.Act("the admin calls a proxied API route");
         var response = await client.GetAsync("/api/admin/players");
 
         TestLog.Assert("401 in the BFF, the session deleted and the cookie cleared; nothing proxied");
         await AdminBff.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "General.Unauthorized");
-        (await AdminBff.GetSessionAsync(Bff, sessionId)).Should().BeNull();
+        (await AdminBff.GetSessionAsync(Bff, secret)).Should().BeNull();
         response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;"));
         Components.Forwarded.Should().BeEmpty();
     }
@@ -300,16 +333,16 @@ public sealed class BffAccessTests
     public async Task ProxiedCall_WhenTheIdentityServiceIsDown_ShouldBe502_AndKeepTheSession()
     {
         TestLog.Arrange("a signed-in admin near expiry; the Identity Service is unreachable");
-        var sessionId = await AdminBff.SeedSessionAsync(
+        var secret = await AdminBff.SeedSessionAsync(
             _bffWithIdentityDown, AdminBff.AdminAccessToken, accessTokenExpiresIn: TimeSpan.FromSeconds(10));
-        using var client = AdminBff.Client(_bffWithIdentityDown, sessionId);
+        using var client = AdminBff.Client(_bffWithIdentityDown, secret);
 
         TestLog.Act("the admin calls a proxied API route");
         var response = await client.GetAsync("/api/admin/players");
 
         TestLog.Assert("an upstream failure, not a sign-out: 502 and the session kept");
         await AdminBff.ShouldBeProblem(response, HttpStatusCode.BadGateway, "General.UpstreamFailure");
-        (await AdminBff.GetSessionAsync(_bffWithIdentityDown, sessionId)).Should().NotBeNull();
+        (await AdminBff.GetSessionAsync(_bffWithIdentityDown, secret)).Should().NotBeNull();
     }
 
     // ── logout ───────────────────────────────────────────────────────────────────────────────────
@@ -318,15 +351,15 @@ public sealed class BffAccessTests
     public async Task Logout_ShouldEndTheSession_AndRevokeTheRefreshToken()
     {
         TestLog.Arrange("a signed-in admin");
-        var sessionId = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken);
-        using var client = AdminBff.Client(Bff, sessionId);
+        var secret = await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken);
+        using var client = AdminBff.Client(Bff, secret);
 
         TestLog.Act("the admin signs out");
         var response = await client.PostAsync("/logout", content: null);
 
         TestLog.Assert("the session deleted, the cookie cleared and the refresh token revoked");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        (await AdminBff.GetSessionAsync(Bff, sessionId)).Should().BeNull();
+        (await AdminBff.GetSessionAsync(Bff, secret)).Should().BeNull();
         response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;"));
         Identity.RevokedTokens.Should().Equal(AdminBff.SessionRefreshToken);
     }
@@ -335,15 +368,15 @@ public sealed class BffAccessTests
     public async Task Logout_WhenTheIdentityServiceIsDown_ShouldStillEndTheSession()
     {
         TestLog.Arrange("a signed-in admin; the Identity Service is unreachable");
-        var sessionId = await AdminBff.SeedSessionAsync(_bffWithIdentityDown, AdminBff.AdminAccessToken);
-        using var client = AdminBff.Client(_bffWithIdentityDown, sessionId);
+        var secret = await AdminBff.SeedSessionAsync(_bffWithIdentityDown, AdminBff.AdminAccessToken);
+        using var client = AdminBff.Client(_bffWithIdentityDown, secret);
 
         TestLog.Act("the admin signs out");
         var response = await client.PostAsync("/logout", content: null);
 
         TestLog.Assert("signed out here anyway: the session deleted, the cookie cleared");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        (await AdminBff.GetSessionAsync(_bffWithIdentityDown, sessionId)).Should().BeNull();
+        (await AdminBff.GetSessionAsync(_bffWithIdentityDown, secret)).Should().BeNull();
         response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;"));
     }
 

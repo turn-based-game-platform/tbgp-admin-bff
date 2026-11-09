@@ -35,7 +35,7 @@ public sealed class TokenService(
         try
         {
             // Re-read inside the lock: another request may have already refreshed.
-            var current = await sessionStore.GetAsync(session.SessionId, ct);
+            var current = await sessionStore.GetAsync(session.StoreKey, ct);
             if (current is null)
             {
                 return null;

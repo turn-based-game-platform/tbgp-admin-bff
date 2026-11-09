@@ -8,8 +8,8 @@ using OpenIddict.Abstractions;
 namespace TurnBasedGame.AdminBffService.Api.Auth;
 
 /// <summary>
-/// The BFF's own authentication scheme and the default one: the session cookie names a server-side session
-/// in Redis, and a live session becomes the request's principal — the subject (the player id) and the
+/// The BFF's own authentication scheme and the default one: the secret in the session cookie finds a server-side
+/// session in Redis (<see cref="SessionSecret"/>), and a live session becomes the request's principal — the subject (the player id) and the
 /// <c>scope</c> claims of the session's access token, so the platform's admin requirement decides
 /// on the same scopes the services check. No cookie or no session → no result, so the default authorization
 /// policy answers 401 before any endpoint or proxy route runs. A failing session store is not swallowed: it
@@ -27,13 +27,13 @@ public sealed class BffSessionAuthenticationHandler(
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var sessionId = Request.Cookies[AuthEndpoints.SessionCookieName];
-        if (string.IsNullOrEmpty(sessionId))
+        var secret = Request.Cookies[AuthEndpoints.SessionCookieName];
+        if (string.IsNullOrEmpty(secret))
         {
             return AuthenticateResult.NoResult();
         }
 
-        var session = await sessionStore.GetAsync(sessionId, Context.RequestAborted);
+        var session = await sessionStore.GetAsync(SessionSecret.StoreKeyOf(secret), Context.RequestAborted);
         if (session is null)
         {
             return AuthenticateResult.NoResult();

@@ -23,7 +23,7 @@ public sealed class SessionAccessTokenMiddleware(RequestDelegate next)
         var accessToken = await tokenService.GetFreshAccessTokenAsync(session, context.RequestAborted);
         if (accessToken is null)
         {
-            await sessionStore.DeleteAsync(session.SessionId, context.RequestAborted);
+            await sessionStore.DeleteAsync(session.StoreKey, context.RequestAborted);
             context.Response.Cookies.Delete(AuthEndpoints.SessionCookieName);
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
