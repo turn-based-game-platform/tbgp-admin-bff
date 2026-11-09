@@ -15,8 +15,9 @@
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Testcontainers.Redis" />
-    <PackageReference Include="NSubstitute" />
-    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <PackageReference Include="Platform.Shared.Testing" />
   </ItemGroup>
 
   <ItemGroup>

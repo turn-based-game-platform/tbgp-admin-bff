@@ -6,12 +6,12 @@ namespace TurnBasedGame.AdminBffService.Api.Auth;
 /// </summary>
 public interface ISessionStore
 {
-    /// <summary>Retrieves a session by id, or null if missing/expired.</summary>
-    Task<BffSession?> GetAsync(string sessionId, CancellationToken ct = default);
+    /// <summary>Retrieves a session by its key, or null if missing/expired.</summary>
+    Task<BffSession?> GetAsync(string storeKey, CancellationToken ct = default);
 
     /// <summary>Creates or replaces a session with a sliding expiration.</summary>
     Task SaveAsync(BffSession session, CancellationToken ct = default);
 
     /// <summary>Deletes a session (logout).</summary>
-    Task DeleteAsync(string sessionId, CancellationToken ct = default);
+    Task DeleteAsync(string storeKey, CancellationToken ct = default);
 }

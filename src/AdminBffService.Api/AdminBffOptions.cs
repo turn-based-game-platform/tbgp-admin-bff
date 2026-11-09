@@ -2,7 +2,8 @@ namespace TurnBasedGame.AdminBffService.Api;
 
 /// <summary>
 /// Strongly-typed BFF configuration (downstream service addresses, auth, session).
-/// Read from the "Bff" configuration section — no hardcoded URLs in code.
+/// Read from the "Bff" configuration section — no hardcoded URLs in code; checked at start
+/// by <see cref="AdminBffOptionsValidator"/>.
 /// </summary>
 public sealed class AdminBffOptions
 {
@@ -13,8 +14,8 @@ public sealed class AdminBffOptions
     public required string GameUrl { get; init; }
     public required string NotificationUrl { get; init; }
 
-    /// <summary>The user BFF's base address — fanned out in the admin version matrix (it is a
-    /// deployable service too). The admin BFF reports its own version in-process, not via this.</summary>
+    /// <summary>The user BFF's base address — one of the components of the systems overview. The admin BFF
+    /// reports its own state in-process, not via this.</summary>
     public required string UserBffUrl { get; init; }
 
     public required string Authority { get; init; }

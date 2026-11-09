@@ -1,11 +1,16 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 using OpenIddict.Client;
+using Platform.Shared.Caching;
+using Platform.Shared.Security;
 using Platform.Shared.Web;
 using Serilog;
 using TurnBasedGame.AdminBffService.Api;
 using TurnBasedGame.AdminBffService.Api.Auth;
-using TurnBasedGame.AdminBffService.Api.Dashboard;
 using TurnBasedGame.AdminBffService.Api.Proxy;
-using TurnBasedGame.AdminBffService.Api.Versioning;
+using TurnBasedGame.AdminBffService.Api.Systems;
+using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Transforms;
 
 LoggingExtensions.ConfigurePlatformBootstrapLogger();
@@ -29,32 +34,49 @@ try
     builder.Services.AddOptions<AdminBffOptions>()
         .Bind(builder.Configuration.GetSection(AdminBffOptions.SectionName))
         .ValidateOnStart();
-    var bffOptions = builder.Configuration.GetSection(AdminBffOptions.SectionName).Get<AdminBffOptions>()
-        ?? throw new InvalidOperationException("Bff configuration section is required.");
+    builder.Services.AddSingleton<IValidateOptions<AdminBffOptions>, AdminBffOptionsValidator>();
 
-    // Platform release version (the product bundle) reported in the admin version matrix; separate
-    // from this BFF's own build version. Source of truth is the platform BOM (release-train.md); set per deploy.
+    // Platform release version (the product bundle) reported in the systems overview; separate from this
+    // BFF's own build version. Source of truth is the platform BOM (release-train.md); set per deploy.
     builder.Services.AddOptions<PlatformOptions>()
         .Bind(builder.Configuration.GetSection(PlatformOptions.SectionName))
+        .Validate(
+            options => !string.IsNullOrWhiteSpace(options.Version),
+            $"{PlatformOptions.SectionName}:{nameof(PlatformOptions.Version)} is required.")
         .ValidateOnStart();
 
-    // Server-side BFF sessions in Redis (sliding expiration).
-    // Aspire injects the real connection string via ConnectionStrings:redis; the
-    // Redis:ConnectionString setting (appsettings) is the fallback for non-Aspire runs.
-    var redisConnection = builder.Configuration.GetConnectionString("redis")
-        ?? builder.Configuration["Redis:ConnectionString"]
-        ?? throw new InvalidOperationException("Redis connection string is required.");
-    builder.Services.AddStackExchangeRedisCache(options =>
-        options.Configuration = redisConnection);
+    // Shared Redis: one pooled connection serving IDistributedCache (server-side BFF
+    // sessions, sliding expiration) and Redis's readiness check. Aspire injects
+    // ConnectionStrings:redis; Redis:ConnectionString (appsettings) is the non-Aspire fallback.
+    builder.Services.AddPlatformRedis(builder.Configuration);
     builder.Services.AddScoped<ISessionStore, RedisSessionStore>();
     // Scoped: TokenService depends on the scoped OpenIddictClientService.
     builder.Services.AddScoped<ITokenService, TokenService>();
+
+    // The BFF session is the default authentication scheme, and an admin session is required everywhere by
+    // default (the fallback policy covers the proxy routes, the hub and the BFF's own endpoints): no session →
+    // 401, a session without the platform.admin scope → 403, decided by the platform's admin requirement on the
+    // session token's scopes. The exceptions declare .AllowAnonymous(): the sign-in flow and the process's own
+    // /health, /ready, /version. The OpenIddict client keeps its own scheme for the sign-in challenge.
+    builder.Services.AddAuthentication(BffSessionAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, BffSessionAuthenticationHandler>(
+            BffSessionAuthenticationHandler.SchemeName, configureOptions: null);
+    builder.Services.AddPlatformAuthorization();
+    var adminSessionPolicy = new AuthorizationPolicyBuilder(BffSessionAuthenticationHandler.SchemeName)
+        .RequireAuthenticatedUser()
+        .AddRequirements(new PlatformAdminRequirement())
+        .Build();
+    builder.Services.AddAuthorizationBuilder()
+        .SetDefaultPolicy(adminSessionPolicy)
+        .SetFallbackPolicy(adminSessionPolicy);
 
     // OpenIddict client: Authorization Code + PKCE against the Identity Service.
     builder.Services.AddOpenIddict()
         .AddClient(options =>
         {
-            options.AllowAuthorizationCodeFlow();
+            // The refresh grant is what the silent refresh of the session's access token uses.
+            options.AllowAuthorizationCodeFlow()
+                   .AllowRefreshTokenFlow();
 
             // Client-only BFF: no token database. State tokens are protected via
             // Data Protection (below), so token storage must be disabled.
@@ -82,60 +104,70 @@ try
 
             // State tokens protected via Data Protection (no DB needed in the BFF).
             options.UseDataProtection();
-
-            options.AddRegistration(new OpenIddictClientRegistration
-            {
-                Issuer = new Uri(bffOptions.Authority, UriKind.Absolute),
-                ClientId = bffOptions.ClientId,
-                ClientSecret = bffOptions.ClientSecret,
-                RedirectUri = new Uri(bffOptions.RedirectUri, UriKind.Absolute),
-                Scopes = { "openid", "profile", "offline_access", "platform.admin" }
-            });
         });
 
-    // YARP reverse proxy with Bearer token propagation + admin scope enforcement.
-    var (routes, clusters) = ProxyConfig.Build(bffOptions);
-    builder.Services.AddReverseProxy()
-        .LoadFromMemory(routes, clusters)
-        .AddTransforms(context =>
+    // Read from the checked settings when the options are built, as the platform's own registrations do.
+    builder.Services.AddOptions<OpenIddictClientOptions>()
+        .Configure<IOptions<AdminBffOptions>>((client, settings) => client.Registrations.Add(new OpenIddictClientRegistration
         {
-            context.AddRequestTransform(async ctx =>
-            {
-                var transform = ctx.HttpContext.RequestServices
-                    .GetRequiredService<TokenPropagationTransform>();
-                await transform.ApplyAsync(ctx);
-            });
-        });
-    builder.Services.AddScoped<TokenPropagationTransform>();
+            Issuer = new Uri(settings.Value.Authority, UriKind.Absolute),
+            ClientId = settings.Value.ClientId,
+            ClientSecret = settings.Value.ClientSecret,
+            RedirectUri = new Uri(settings.Value.RedirectUri, UriKind.Absolute),
+            Scopes = { "openid", "profile", "offline_access", PlatformAdminRequirement.RequiredScope }
+        }));
 
-    builder.Services.AddHttpClient("dashboard");
+    // YARP reverse proxy with Bearer token propagation: the proxy pipeline obtains the session's token
+    // (SessionAccessTokenMiddleware), the transform attaches it.
+    builder.Services.AddReverseProxy()
+        .AddTransforms(context => context.RequestTransforms.Add(new TokenPropagationTransform()));
+    builder.Services.AddSingleton<IProxyConfigProvider>(services =>
+    {
+        var (routes, clusters) = ProxyConfig.Build(services.GetRequiredService<IOptions<AdminBffOptions>>().Value);
+        return new InMemoryConfigProvider(routes, clusters);
+    });
+
+    // The systems overview calls every component's /version and /ready.
+    builder.Services.AddHttpClient(SystemsEndpoints.HttpClientName);
 
     var app = builder.Build();
+
+    app.UsePlatformRequestLogging();
+
+    // The error middleware first, so a failure anywhere below (the session store, the proxy, an endpoint) and
+    // every bodyless error status (401, 403, 404, 429, 502) answer with the platform problem body.
+    app.UsePlatformWeb();
 
     if (app.Environment.IsDevelopment())
     {
         app.UsePlatformSwagger();
     }
 
-    app.UsePlatformRequestLogging();
-
     app.UseAuthentication();
     app.UseAuthorization();
+    app.UseMiddleware<CsrfHeaderMiddleware>();
     app.UsePlatformRateLimiting();
 
     app.MapAuthEndpoints();
-    app.MapDashboardEndpoints();
-    app.MapVersionMatrixEndpoints();
+    app.MapSystemsEndpoints();
     app.MapPlatformVersion("admin-bff");
-    app.MapReverseProxy();
-
-    app.UsePlatformWeb();
+    app.MapReverseProxy(proxy =>
+    {
+        proxy.UseMiddleware<SessionAccessTokenMiddleware>();
+        proxy.UseSessionAffinity();
+        proxy.UseLoadBalancing();
+        proxy.UsePassiveHealthChecks();
+    });
 
     app.Run();
 }
 catch (Exception ex)
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
+
+    // Rethrow so the process exits with a failure code: swallowed, a crash at startup would look like a
+    // clean exit, and the orchestrator would not restart the service.
+    throw;
 }
 finally
 {

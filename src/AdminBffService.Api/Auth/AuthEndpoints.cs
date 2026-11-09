@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using OpenIddict.Abstractions;
@@ -37,12 +38,13 @@ public static class AuthEndpoints
     /// <summary>
     /// OAuth callback. OpenIddict has already validated the authorization response
     /// and exchanged the code for tokens. We read the tokens, persist them in Redis
-    /// keyed by a new random SessionId, and set the HttpOnly session cookie.
+    /// under the hash of a new random secret, and set that secret as the HttpOnly session cookie.
     /// </summary>
     private static async Task<IResult> SignInOidc(
         HttpContext httpContext,
         ISessionStore sessionStore,
         IHostEnvironment environment,
+        ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
         var result = await httpContext.AuthenticateAsync(
@@ -66,13 +68,14 @@ public static class AuthEndpoints
             ?? result.Principal.FindFirstValue(OpenIddictConstants.Claims.Subject)
             ?? string.Empty;
 
+        var secret = SessionSecret.Create();
         var session = new BffSession
         {
             SessionId = Guid.CreateVersion7().ToString("N"),
+            StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = accessToken,
             RefreshToken = refreshToken,
-            AccessTokenExpiresAtUtc = result.Properties?.ExpiresUtc ?? DateTimeOffset.UtcNow.AddMinutes(5),
-            RefreshTokenExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(14),
+            AccessTokenExpiresAtUtc = AccessTokenExpiry(tokens),
             UserId = userId
         };
 
@@ -80,7 +83,7 @@ public static class AuthEndpoints
 
         httpContext.Response.Cookies.Append(
             SessionCookieName,
-            session.SessionId,
+            secret,
             new CookieOptions
             {
                 HttpOnly = true,
@@ -90,32 +93,53 @@ public static class AuthEndpoints
                 Path = "/"
             });
 
+        BffLog.SignedIn(loggerFactory.CreateLogger(typeof(AuthEndpoints)), session.UserId, session.SessionId);
+
         return Results.Redirect("/");
     }
 
     /// <summary>
-    /// Logout: delete the Redis session, revoke the refresh token at the Identity
-    /// Service, and clear the session cookie (blueprint §12.2).
+    /// When the access token of the exchange expires, from the token response's <c>expires_in</c>. Not the
+    /// ticket's <c>ExpiresUtc</c>: that is the expiry of OpenIddict's state token, 15 minutes from the challenge.
+    /// </summary>
+    private static DateTimeOffset AccessTokenExpiry(List<AuthenticationToken> tokens)
+    {
+        var expiry = tokens
+            .FirstOrDefault(t => t.Name == OpenIddictClientAspNetCoreConstants.Tokens.BackchannelAccessTokenExpirationDate)?.Value;
+
+        return expiry is null
+            ? DateTimeOffset.UtcNow.AddMinutes(5)
+            : DateTimeOffset.Parse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+    }
+
+    /// <summary>
+    /// Logout: delete the Redis session and clear the session cookie, then revoke the refresh token at the
+    /// Identity Service (blueprint §12.2). The session goes first, so the admin is signed out here even when the
+    /// Identity Service cannot be reached; the revocation is best effort.
     /// </summary>
     private static async Task<IResult> Logout(
         HttpContext httpContext,
         ISessionStore sessionStore,
         ITokenService tokenService,
+        ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
-        var sessionId = httpContext.Request.Cookies[SessionCookieName];
-        if (sessionId is not null)
+        var secret = httpContext.Request.Cookies[SessionCookieName];
+        httpContext.Response.Cookies.Delete(SessionCookieName);
+        if (secret is null)
         {
-            var session = await sessionStore.GetAsync(sessionId, ct);
-            if (session is not null)
-            {
-                await tokenService.RevokeAsync(session, ct);
-            }
-
-            await sessionStore.DeleteAsync(sessionId, ct);
+            return Results.Ok();
         }
 
-        httpContext.Response.Cookies.Delete(SessionCookieName);
+        var storeKey = SessionSecret.StoreKeyOf(secret);
+        var session = await sessionStore.GetAsync(storeKey, ct);
+        await sessionStore.DeleteAsync(storeKey, ct);
+        if (session is not null)
+        {
+            BffLog.SignedOut(loggerFactory.CreateLogger(typeof(AuthEndpoints)), session.SessionId);
+            await tokenService.RevokeAsync(session, ct);
+        }
+
         return Results.Ok();
     }
 }
