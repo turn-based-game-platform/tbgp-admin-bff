@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 using OpenIddict.Client;
 using Platform.Shared.Caching;
 using Platform.Shared.Security;
@@ -9,6 +10,7 @@ using TurnBasedGame.AdminBffService.Api;
 using TurnBasedGame.AdminBffService.Api.Auth;
 using TurnBasedGame.AdminBffService.Api.Proxy;
 using TurnBasedGame.AdminBffService.Api.Systems;
+using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Transforms;
 
 LoggingExtensions.ConfigurePlatformBootstrapLogger();
@@ -32,13 +34,15 @@ try
     builder.Services.AddOptions<AdminBffOptions>()
         .Bind(builder.Configuration.GetSection(AdminBffOptions.SectionName))
         .ValidateOnStart();
-    var bffOptions = builder.Configuration.GetSection(AdminBffOptions.SectionName).Get<AdminBffOptions>()
-        ?? throw new InvalidOperationException("Bff configuration section is required.");
+    builder.Services.AddSingleton<IValidateOptions<AdminBffOptions>, AdminBffOptionsValidator>();
 
     // Platform release version (the product bundle) reported in the systems overview; separate from this
     // BFF's own build version. Source of truth is the platform BOM (release-train.md); set per deploy.
     builder.Services.AddOptions<PlatformOptions>()
         .Bind(builder.Configuration.GetSection(PlatformOptions.SectionName))
+        .Validate(
+            options => !string.IsNullOrWhiteSpace(options.Version),
+            $"{PlatformOptions.SectionName}:{nameof(PlatformOptions.Version)} is required.")
         .ValidateOnStart();
 
     // Shared Redis: one pooled connection serving IDistributedCache (server-side BFF
@@ -100,23 +104,28 @@ try
 
             // State tokens protected via Data Protection (no DB needed in the BFF).
             options.UseDataProtection();
-
-            options.AddRegistration(new OpenIddictClientRegistration
-            {
-                Issuer = new Uri(bffOptions.Authority, UriKind.Absolute),
-                ClientId = bffOptions.ClientId,
-                ClientSecret = bffOptions.ClientSecret,
-                RedirectUri = new Uri(bffOptions.RedirectUri, UriKind.Absolute),
-                Scopes = { "openid", "profile", "offline_access", PlatformAdminRequirement.RequiredScope }
-            });
         });
+
+    // Read from the checked settings when the options are built, as the platform's own registrations do.
+    builder.Services.AddOptions<OpenIddictClientOptions>()
+        .Configure<IOptions<AdminBffOptions>>((client, settings) => client.Registrations.Add(new OpenIddictClientRegistration
+        {
+            Issuer = new Uri(settings.Value.Authority, UriKind.Absolute),
+            ClientId = settings.Value.ClientId,
+            ClientSecret = settings.Value.ClientSecret,
+            RedirectUri = new Uri(settings.Value.RedirectUri, UriKind.Absolute),
+            Scopes = { "openid", "profile", "offline_access", PlatformAdminRequirement.RequiredScope }
+        }));
 
     // YARP reverse proxy with Bearer token propagation: the proxy pipeline obtains the session's token
     // (SessionAccessTokenMiddleware), the transform attaches it.
-    var (routes, clusters) = ProxyConfig.Build(bffOptions);
     builder.Services.AddReverseProxy()
-        .LoadFromMemory(routes, clusters)
         .AddTransforms(context => context.RequestTransforms.Add(new TokenPropagationTransform()));
+    builder.Services.AddSingleton<IProxyConfigProvider>(services =>
+    {
+        var (routes, clusters) = ProxyConfig.Build(services.GetRequiredService<IOptions<AdminBffOptions>>().Value);
+        return new InMemoryConfigProvider(routes, clusters);
+    });
 
     // The systems overview calls every component's /version and /ready.
     builder.Services.AddHttpClient(SystemsEndpoints.HttpClientName);
