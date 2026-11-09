@@ -198,6 +198,34 @@ public sealed class BffAccessTests
         Identity.RefreshRequests.Should().BeEmpty();
     }
 
+    // Every admin endpoint of the services, as the admin SPA calls it: a route left out here answers 404.
+    [TestCase("GET", "/api/admin/players", "identity", "/admin/players")]
+    [TestCase("POST", "/api/admin/players/42/ban", "identity", "/admin/players/42/ban")]
+    [TestCase("POST", "/api/admin/players/42/unban", "identity", "/admin/players/42/unban")]
+    [TestCase("POST", "/api/admin/players/42/reactivate", "identity", "/admin/players/42/reactivate")]
+    [TestCase("POST", "/api/admin/players/42/deactivate", "identity", "/players/42/deactivate")]
+    [TestCase("POST", "/api/admin/players/42/grant-admin", "identity", "/admin/players/42/grant-admin")]
+    [TestCase("POST", "/api/admin/players/42/revoke-admin", "identity", "/admin/players/42/revoke-admin")]
+    [TestCase("GET", "/api/admin/email-templates", "identity", "/admin/email-templates")]
+    [TestCase("PATCH", "/api/admin/email-templates/7", "identity", "/admin/email-templates/7")]
+    [TestCase("POST", "/api/admin/email-templates/7/publish", "identity", "/admin/email-templates/7/publish")]
+    [TestCase("GET", "/api/admin/conversations/9/messages", "chat", "/admin/conversations/9/messages")]
+    [TestCase("POST", "/api/admin/conversations/9/broadcast", "chat", "/admin/conversations/9/broadcast")]
+    [TestCase("GET", "/api/admin/sessions", "game", "/admin/sessions")]
+    [TestCase("GET", "/api/admin/sessions/5/history", "game", "/admin/sessions/5/history")]
+    [TestCase("POST", "/api/admin/sessions/5/force-finish", "game", "/admin/sessions/5/force-finish")]
+    [TestCase("POST", "/api/admin/sessions/5/rollback", "game", "/admin/sessions/5/rollback")]
+    public async Task AdminRoute_ShouldReachItsService(string method, string path, string component, string servicePath)
+    {
+        using var client = AdminBff.Client(Bff, await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken));
+
+        var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        Components.Forwarded.Should().Equal(
+            new ForwardedRequest(component, method, servicePath, $"Bearer {AdminBff.AdminAccessToken}"));
+    }
+
     [Test]
     public async Task HubNegotiation_ShouldReachTheNotificationService_WithTheSessionsToken()
     {
