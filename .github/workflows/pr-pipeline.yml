@@ -10,7 +10,8 @@ concurrency:
 
 jobs:
   build-test-format:
-    runs-on: ubuntu-latest
+    # A fixed image, moved on deliberately (ubuntu-latest switches under us).
+    runs-on: ubuntu-24.04
     env:
       # Platform.Shared.* are private GitHub Packages in the `platform-shared` org.
       # Restore needs a PAT with `read:packages` for that org, added as the
@@ -18,9 +19,9 @@ jobs:
       # this repo's own org and cannot read another org's private packages.
       NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.PACKAGES_READ_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
