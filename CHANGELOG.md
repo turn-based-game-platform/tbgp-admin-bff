@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-09
+
 ### Added
 
 - **BFF session authentication — the default scheme; an admin session is required everywhere by default.** The session cookie names the server-side session in Redis, and a live session becomes the request's principal, carrying the scopes of its access token. Every route needs an admin session unless it says otherwise — the proxy routes, the notification hub and the BFF's own endpoints: no session → 401, a session without `platform.admin` → 403 (decided by the platform's admin requirement, the one the services apply), both with the platform problem body in the BFF; nothing reaches a service. Anonymous by declaration: `/login`, `/signin-oidc`, `/logout` and the process's own `/health`, `/ready`, `/version`.
@@ -16,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Reports platform release 0.4.0** in the systems overview (`platformVersion`; `Platform:Version` was 0.3.0).
 - **The error pipeline runs first.** `UsePlatformWeb()` now comes right after request logging (it ran last), so a failure anywhere below it and every bodyless error status (401, 403, 404, 429, 502) answer with `errorCode` + `traceId`.
 - **The proxy obtains the session's access token before forwarding**, as a step of the proxy pipeline (the transform only attaches it): an unreachable Identity Service during a refresh → 502 `General.UpstreamFailure` with the session kept; a refresh token the Identity Service rejects → 401, the session deleted and the cookie cleared. Before, every failure there was a bare 502.
 - **A crash at startup exits with a failure code** (it was logged and swallowed, so the orchestrator saw a clean exit).
