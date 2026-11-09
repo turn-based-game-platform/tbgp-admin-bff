@@ -46,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Dependencies
 
-- Bumped `Platform.Shared.*` to **1.10.0**, then **1.11.0**, then **1.13.0**, then **1.22.0**; the tests run on the platform's Redis 8.6, the version the local stack runs (they ran on Redis 7), and take the stand-in for the Identity Service from `Platform.Shared.Testing`.
+- Bumped `Platform.Shared.*` to **1.10.0**, then **1.11.0**, then **1.13.0**, then **1.22.0**, then **1.23.0** (test helpers of the services, nothing changes here); the tests run on the platform's Redis 8.6, the version the local stack runs (they ran on Redis 7), and take the stand-in for the Identity Service from `Platform.Shared.Testing`.
 - Dropped the tests' unused `Microsoft.Extensions.Caching.StackExchangeRedis` and `NSubstitute` (the unit tests over a faked token service gave way to HTTP tests against a protocol-level stand-in for the Identity Service); the tests use `Platform.Shared.Testing` and `Microsoft.AspNetCore.Mvc.Testing`, and read the milestone lines with `Microsoft.Extensions.Diagnostics.Testing` **10.11.0**.
 - CI: the PR pipeline runs on `ubuntu-24.04` (pinned deliberately) with `actions/checkout@v7` and `actions/setup-dotnet@v6` (Node 24).
 
