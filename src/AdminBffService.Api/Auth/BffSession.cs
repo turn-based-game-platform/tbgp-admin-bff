@@ -19,9 +19,6 @@ public sealed record BffSession
     /// <summary>UTC instant when the access token expires.</summary>
     public required DateTimeOffset AccessTokenExpiresAtUtc { get; init; }
 
-    /// <summary>UTC instant when the refresh token expires (absolute re-login deadline).</summary>
-    public required DateTimeOffset RefreshTokenExpiresAtUtc { get; init; }
-
     /// <summary>Authenticated user id (sub claim).</summary>
     public required string UserId { get; init; }
 }
