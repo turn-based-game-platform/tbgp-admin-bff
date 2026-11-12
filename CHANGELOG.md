@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dependencies
+
+- Moved the .NET packages to the security servicing release **10.0.15** (from 10.0.13), the pinned `System.Security.Cryptography.Pkcs` and `.Xml` with them.
+
 ## [0.3.0] - 2026-11-09
 
 ### Added
