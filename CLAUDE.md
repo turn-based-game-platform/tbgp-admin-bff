@@ -59,8 +59,8 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 | `*` | `/hubs/notifications/**` | YARP proxy → Notification hub (`admin:monitoring`) |
 
 ## Commits & versioning
-- `type(scope): description`, single line, no body, no co-author. Scope = the area in this repo: `auth`, `proxy`, `systems`, `config`, `logging`, `fixtures`, `workflows`, `deps`, `release`.
-- Own SemVer in `<VersionPrefix>` (`Directory.Build.props`) + `CHANGELOG.md` + git tag `vX.Y.Z` when a feature/fix lands; a dependency-only bump goes under `### Dependencies` without a version bump.
+- `type(scope): description`, single line, no body, no co-author. Scope = the area in this repo: `auth`, `proxy`, `systems`, `config`, `logging`, `fixtures`, `docker`, `workflows`, `deps`, `release`.
+- Own SemVer in `<VersionPrefix>` (`Directory.Build.props`) + `CHANGELOG.md`. Every merge to `main` releases the service: `.github/workflows/main-pipeline.yml` runs the gate again, builds the image from the `Dockerfile` (two stages; the package-feed token is a BuildKit secret), pushes it to GHCR (tags: the version and `sha-<commit>`) and tags the merge commit `vX.Y.Z` (annotated, naming the image digest); a version already tagged stops it — so every merge to `main` carries a new version, a dependency-only change included. Merges to `develop` are not tagged; changes gather under `## [Unreleased]`.
 - `Platform:Version` (appsettings) is the **platform** release version — set manually by the owner when a platform release is declared; it is not this BFF's version.
 
 ## Build & Test Commands
