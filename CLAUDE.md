@@ -25,7 +25,9 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 
 ## Architectural Rules
 - **Single project:** `TurnBasedGame.AdminBffService.Api` (`.Api` suffix — any HTTP API project carries it, blueprint §21)
-- **Session cookie:** `HttpOnly`, `Secure`, `SameSite=Strict`; its value is a random secret (`SessionSecret`, 32 bytes) the server does not keep. The session's key in Redis is the secret's SHA-256, and the session's own id (a UUIDv7) is what the logs carry
+- **Session cookie:** `HttpOnly`, `SameSite=Strict`, `Secure` when the BFF's public address is https; its value is a random secret (`SessionSecret`, 32 bytes) the server does not keep. The session's key in Redis is the secret's SHA-256, and the session's own id (a UUIDv7) is what the logs carry
+- **HTTPS by the public address:** the scheme of `Bff:RedirectUri` decides, never the environment's name — https: the session and correlation cookies are `Secure` and OpenIddict takes the sign-in only over https; a local address over plain http (the local stack) lifts both. `Bff:Authority` and `Bff:RedirectUri` are https, or plain http only when local; anything else stops the start. Behind an edge proxy that takes TLS off, `ForwardedHeaders` must trust it, or every sign-in fails (a 500: a deployment error)
+- **Key ring:** the Data Protection keys (they protect the sign-in's state between `/login` and `/signin-oidc`) live in Redis under `admin-bff:data-protection:keys`, application name `admin-bff` (`Auth/KeyRing.cs`), unencrypted by choice (`NullXmlEncryptor`) — that Redis holds the sessions' tokens anyway. The OpenIddict client's encryption and signing keys are ephemeral (in memory, new at each start): with Data Protection they protect nothing
 - **Access:** the BFF session is the default authentication scheme and a fallback policy requires an admin session everywhere — no session → 401, a session without `platform.admin` → 403; an exception declares `.AllowAnonymous()`. Every `/api` request carries `X-CSRF: 1`
 - **The admin decision:** the session's principal carries the `scope` claims of its access token as they are (the token is read, not validated: it came over the back channel and never left the store), and the platform's `PlatformAdminRequirement` decides on them. The services check the same scope themselves; the owner's actions (`grant-admin`, `revoke-admin`) are decided by the Identity Service
 - **Silent refresh:** check access-token expiry before each downstream call; refresh via `TokenService` when within `Bff:RefreshWindow` of expiry. It runs as a step of the proxy pipeline (`SessionAccessTokenMiddleware`), the transform only attaches the token: YARP turns an exception from a transform into a bare 502. The refreshed token's scopes decide from the next request on
@@ -34,14 +36,15 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 - **Temporary failures:** a session store that cannot be reached is a 503 + `Retry-After`, an Identity Service that cannot be reached during a refresh a 502 with the session kept
 - **Systems overview:** the components are called in parallel, each call bounded by a timeout; a component that does not answer is reported as such (`Unreachable`) and never fails the overview. This BFF states itself in-process, through the same platform methods as its own `/ready` and `/version`
 - **Routes:** every admin endpoint of a service is reachable, and `AdminRoute_ShouldReachItsService` lists them; a new one goes into that test
-- **Settings checked at start:** `Bff` (`AdminBffOptionsValidator`; the proxy and the OpenIddict client read the checked options), `Platform:Version`, `RateLimiting`, `ForwardedHeaders` — a missing or invalid value stops the start with the key's name
+- **Settings checked at start:** `Bff` (`AdminBffOptionsValidator`; the proxy and the OpenIddict client read the checked options), `Platform:Version`, `RateLimiting`, `ForwardedHeaders`, `ConnectionStrings:redis` — a missing or invalid value stops the start with the key's name
+- **Settings:** `appsettings.json` holds only the BFF's behaviour (log levels, the rate limits, `Bff:ClientId`, the session's lifetimes, `Platform:Version`, the console log), and `SettingsTests` keeps it so. The deployment's environment — `ConnectionStrings:redis`, the `Bff` addresses, `Bff:Authority`, `Bff:RedirectUri`, `Bff:ClientSecret`, the Seq sink — comes from the environment file (`UsePlatformEnvironmentFile`, the first call after the builder: `/run/secrets/environment.json`, required in Production); the local stack gives the same keys as environment variables. The tests set them on their host (`AdminBff.Create`)
 - **Logs:** levels only from `Logging:LogLevel`; explicit lines are source-generated (`Auth/BffLog.cs`): a sign-in, a sign-out, a session ended by a rejected refresh token. A line names the session by its own id and never carries the cookie's secret or a token
-- **Seq sink:** `Serilog.Sinks.Seq` in addition to console; `serverUrl` configurable via env var
+- **Seq sink:** `Serilog.Sinks.Seq` beside the console sink of `appsettings.json`, named by the environment (`Serilog:WriteTo:Seq`: `Name`, `Args:serverUrl`); required in Production, elsewhere optional — the tests ship their logs nowhere
 
 ## Naming Conventions
 - Solution: `AdminBffService.sln`
 - Project: `TurnBasedGame.AdminBffService.Api`
-- Redis key prefix: `admin-bff:`
+- Redis key prefix: `admin-bff:` (sessions `admin-bff:session:…`, the key ring `admin-bff:data-protection:keys`)
 - Session cookie: `tbgp.admin.session`
 
 ## Endpoints
