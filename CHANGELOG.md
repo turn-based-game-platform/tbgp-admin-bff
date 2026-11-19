@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Information — a registry's search text and filters, the hub's connection token, shipped to Seq. The `Yarp`
   category starts at Warning now, and a test checks that no line carries a proxied request's query.
 
+### Security
+
+- **Each package is restored from one source only** (`packageSourceMapping` in `nuget.config`): `Platform.Shared.*`
+  from the platform's feed, everything else from nuget.org — the image's build too. NuGet took a package from
+  whichever source answered first, so the same id and version published on nuget.org could have reached a build (the
+  warning NU1507 said so).
+
 ### Dependencies
 
 - Moved the .NET packages to the security servicing release **10.0.15** (from 10.0.13), the pinned `System.Security.Cryptography.Pkcs` and `.Xml` with them.
