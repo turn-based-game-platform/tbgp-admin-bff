@@ -19,6 +19,10 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
+    // First: the deployment's environment (addresses, connection strings, secrets) is the last configuration layer,
+    // and every registration below reads its settings when it is added.
+    builder.UsePlatformEnvironmentFile();
+
     builder.UsePlatformSerilog();
 
     builder.Services.AddEndpointsApiExplorer();
@@ -45,9 +49,8 @@ try
             $"{PlatformOptions.SectionName}:{nameof(PlatformOptions.Version)} is required.")
         .ValidateOnStart();
 
-    // Shared Redis: one pooled connection serving IDistributedCache (server-side BFF
-    // sessions, sliding expiration) and Redis's readiness check. Aspire injects
-    // ConnectionStrings:redis; Redis:ConnectionString (appsettings) is the non-Aspire fallback.
+    // Shared Redis (ConnectionStrings:redis): one pooled connection serving IDistributedCache (server-side BFF
+    // sessions, sliding expiration) and Redis's readiness check.
     builder.Services.AddPlatformRedis(builder.Configuration);
     builder.Services.AddScoped<ISessionStore, RedisSessionStore>();
     // Scoped: TokenService depends on the scoped OpenIddictClientService.
