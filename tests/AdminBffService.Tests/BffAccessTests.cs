@@ -7,6 +7,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Client;
 using Platform.Shared.Caching;
 using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Testing;
@@ -271,6 +274,15 @@ public sealed class BffAccessTests
         var keys = await Bff.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().ListRangeAsync(KeyRing.RedisKey);
         keys.Should().NotBeEmpty();
         keys.Should().OnlyContain(key => key.ToString().StartsWith("<key "));
+    }
+
+    [Test]
+    public void TheOpenIddictClient_ShouldHoldItsKeysInMemory_WithNoCertificate()
+    {
+        var client = Bff.Services.GetRequiredService<IOptionsMonitor<OpenIddictClientOptions>>().CurrentValue;
+
+        client.EncryptionCredentials.Should().NotBeEmpty().And.OnlyContain(credentials => credentials.Key is RsaSecurityKey);
+        client.SigningCredentials.Should().NotBeEmpty().And.OnlyContain(credentials => credentials.Key is RsaSecurityKey);
     }
 
     [Test]

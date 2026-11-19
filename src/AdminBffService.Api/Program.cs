@@ -89,8 +89,10 @@ try
             // Data Protection (below), so token storage must be disabled.
             options.DisableTokenStorage();
 
-            options.AddDevelopmentEncryptionCertificate()
-                   .AddDevelopmentSigningCertificate();
+            // The client will not start without an encryption and a signing key, but with Data Protection (below) they
+            // protect nothing: keys in memory, new at each start — no certificate to create, store or rotate.
+            options.AddEphemeralEncryptionKey()
+                   .AddEphemeralSigningKey();
 
             options.UseAspNetCore()
                 .EnableRedirectionEndpointPassthrough();
