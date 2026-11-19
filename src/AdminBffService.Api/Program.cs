@@ -54,6 +54,9 @@ try
     // sessions, sliding expiration) and Redis's readiness check.
     builder.Services.AddPlatformRedis(builder.Configuration);
     builder.Services.AddScoped<ISessionStore, RedisSessionStore>();
+
+    // The keys protecting a sign-in's state, on the same Redis: shared by every instance, kept across restarts.
+    builder.Services.AddKeyRingInRedis();
     // Scoped: TokenService depends on the scoped OpenIddictClientService.
     builder.Services.AddScoped<ITokenService, TokenService>();
 

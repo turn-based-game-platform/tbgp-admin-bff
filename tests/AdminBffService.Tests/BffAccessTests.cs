@@ -11,6 +11,7 @@ using Platform.Shared.Caching;
 using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
+using StackExchange.Redis;
 using TurnBasedGame.AdminBffService.Api.Auth;
 
 namespace TurnBasedGame.AdminBffService.Tests;
@@ -253,6 +254,53 @@ public sealed class BffAccessTests
         TestLog.Assert("the sign-in starts: the browser is sent on to the identity provider");
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, await response.Content.ReadAsStringAsync());
         response.Headers.Location!.AbsoluteUri.Should().StartWith(new Uri(Identity.BaseAddress, "connect/authorize").AbsoluteUri);
+    }
+
+    // ── the key ring of the sign-in ──────────────────────────────────────────────────────────────
+
+    [Test]
+    public async Task TheKeyRing_ShouldLiveInRedis_UnderThisBffsKey()
+    {
+        TestLog.Arrange("a BFF that has protected the state of a sign-in");
+        using (var client = AdminBff.Client(Bff))
+        {
+            (await client.GetAsync("/login")).StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+
+        TestLog.Assert("its keys are in Redis, under the BFF's own key, one XML element each");
+        var keys = await Bff.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().ListRangeAsync(KeyRing.RedisKey);
+        keys.Should().NotBeEmpty();
+        keys.Should().OnlyContain(key => key.ToString().StartsWith("<key "));
+    }
+
+    [Test]
+    public async Task ASignInStartedOnOneInstance_ShouldCompleteOnAnother()
+    {
+        TestLog.Arrange("a second instance of the BFF on the same Redis, its OpenIddict client with keys of its own");
+        await using var second = AdminBff.Create(TestEnvironment.Redis.GetConnectionString(), Identity.BaseAddress.AbsoluteUri);
+        using var onFirst = Bff.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost")
+        });
+        using var onSecond = second.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false
+        });
+        using var identityPage = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+
+        TestLog.Act("the browser starts the sign-in on the first instance and comes back to the second, with its cookies");
+        var login = await onFirst.GetAsync("/login");
+        var authorized = await identityPage.GetAsync(login.Headers.Location);
+        using var callback = new HttpRequestMessage(HttpMethod.Get, authorized.Headers.Location);
+        callback.Headers.Add("Cookie", string.Join("; ", login.Headers.GetValues("Set-Cookie").Select(cookie => cookie.Split(';')[0])));
+        var response = await onSecond.SendAsync(callback);
+
+        TestLog.Assert("the second instance completes it: the state reads, a session opens, its cookie is set");
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect, await response.Content.ReadAsStringAsync());
+        response.Headers.GetValues("Set-Cookie").Should().Contain(cookie => cookie.StartsWith($"{AuthEndpoints.SessionCookieName}="));
     }
 
     // ── CSRF header ──────────────────────────────────────────────────────────────────────────────

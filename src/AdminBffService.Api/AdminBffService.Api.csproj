@@ -13,6 +13,7 @@
     <PackageReference Include="Platform.Shared.Security" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Platform.Shared.Caching" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" />
     <PackageReference Include="Yarp.ReverseProxy" />
     <PackageReference Include="OpenIddict.AspNetCore" />
     <PackageReference Include="OpenIddict.Client.AspNetCore" />
