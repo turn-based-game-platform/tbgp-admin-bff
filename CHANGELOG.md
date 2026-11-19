@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   test clients keep such a cookie, which hid it. It is `SameSite=Lax` now, over https too — the identity provider
   returns by a top-level GET, which Lax lets through.
 - **A sign-in in progress failed across a restart, a new container or a second instance:** the keys protecting its state (ASP.NET Core Data Protection) lived in the process's file system — lost with the container, never shared. They live in Redis now (`admin-bff:data-protection:keys`), under the BFF's own application name, so a sign-in started on one instance completes on another.
+- **A proxied request's query reached the logs:** YARP wrote "Proxying to" the service's address with its query at
+  Information — a registry's search text and filters, the hub's connection token, shipped to Seq. The `Yarp`
+  category starts at Warning now, and a test checks that no line carries a proxied request's query.
 
 ### Dependencies
 
