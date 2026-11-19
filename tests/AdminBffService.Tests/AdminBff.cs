@@ -31,7 +31,8 @@ public static class AdminBff
 
     /// <summary>
     /// The BFF with its session store at <paramref name="redis"/>, its authority at <paramref name="authority"/>
-    /// and every component behind <see cref="TestEnvironment.Components"/>; <paramref name="settings"/> override the rest.
+    /// and every component behind <see cref="TestEnvironment.Components"/> — the environment its environment file would
+    /// give it; <paramref name="settings"/> override the rest.
     /// </summary>
     public static WebApplicationFactory<Program> Create(string redis, string authority, params (string Key, string Value)[] settings)
     {
@@ -41,6 +42,7 @@ public static class AdminBff
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:redis", redis);
             builder.UseSetting("Bff:Authority", authority);
+            builder.UseSetting("Bff:ClientSecret", "a-test-secret");
             builder.UseSetting("Bff:IdentityUrl", components.UrlOf("identity"));
             builder.UseSetting("Bff:ChatUrl", components.UrlOf("chat"));
             builder.UseSetting("Bff:GameUrl", components.UrlOf("game"));
