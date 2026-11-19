@@ -423,7 +423,7 @@ public sealed class BffAccessTests
         TestLog.Assert("the negotiation reached the Notification Service with the session's token");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         Components.Forwarded.Should().Equal(new ForwardedRequest(
-            "notification", "POST", "/hubs/notifications/negotiate", $"Bearer {AdminBff.AdminAccessToken}"));
+            "notification", "POST", "/hubs/notifications/negotiate?negotiateVersion=1", $"Bearer {AdminBff.AdminAccessToken}"));
     }
 
     [Test]
@@ -601,6 +601,42 @@ public sealed class BffAccessTests
         [.. Bff.Services.GetFakeLogCollector().GetSnapshot().Where(record => record.Id.Name == name
             && record.StructuredState != null
             && record.StructuredState.Contains(new KeyValuePair<string, string?>("SessionId", sessionId)))];
+
+    // ── a query stays out of the log ─────────────────────────────────────────────────────────────
+
+    // A query is the admin's: a registry's search text, its filters, the hub's connection. The log names a request by
+    // its path; the proxy's own lines ("Proxying to" the address with its query) start at Warning.
+    [Test]
+    public async Task AProxiedRequest_ShouldWriteNoLineCarryingItsQuery()
+    {
+        TestLog.Arrange("a signed-in admin");
+        using var client = AdminBff.Client(Bff, await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken));
+        var text = $"searched-{Guid.CreateVersion7():N}";
+
+        TestLog.Act("the admin searches the registry of players by a text");
+        var response = await client.GetAsync($"/api/admin/players?q={text}");
+
+        TestLog.Assert("the search reached the Identity Service with its text; no line of the log carries it");
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        Components.Forwarded.Should().Equal(new ForwardedRequest(
+            "identity", "GET", $"/admin/players?q={text}", $"Bearer {AdminBff.AdminAccessToken}"));
+        var carrying = Bff.Services.GetFakeLogCollector().GetSnapshot()
+            .Where(record => Carries(record, text))
+            .Select(record => $"{record.Category}: {record.Message}");
+        string.Join(Environment.NewLine, carrying).Should().BeEmpty("a query reaches the service, never the log");
+    }
+
+    // What a line ships to Seq: its message, its properties, its exception and the scopes around it.
+    private static bool Carries(FakeLogRecord record, string text) =>
+        new[] { record.Message, record.Exception?.ToString() }
+            .Concat(record.StructuredState?.Select(property => property.Value) ?? [])
+            .Concat(record.Scopes.SelectMany(Rendered))
+            .Any(value => value?.Contains(text, StringComparison.Ordinal) == true);
+
+    private static IEnumerable<string?> Rendered(object? scope) =>
+        scope is IEnumerable<KeyValuePair<string, object?>> properties
+            ? properties.Select(property => property.Value?.ToString())
+            : [scope?.ToString()];
 
     // ── the session store fails ──────────────────────────────────────────────────────────────────
 
