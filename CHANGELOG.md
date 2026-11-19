@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A browser could never complete a sign-in over plain http** (a local address): the sign-in's correlation cookie
+  went out as `SameSite=None` without `Secure`, which browsers drop, so the return to `/signin-oidc` failed (ID2129);
+  test clients keep such a cookie, which hid it. It is `SameSite=Lax` now, over https too — the identity provider
+  returns by a top-level GET, which Lax lets through.
 - **A sign-in in progress failed across a restart, a new container or a second instance:** the keys protecting its state (ASP.NET Core Data Protection) lived in the process's file system — lost with the container, never shared. They live in Redis now (`admin-bff:data-protection:keys`), under the BFF's own application name, so a sign-in started on one instance completes on another.
 
 ### Dependencies

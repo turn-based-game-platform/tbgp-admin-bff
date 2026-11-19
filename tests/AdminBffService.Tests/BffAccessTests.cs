@@ -236,6 +236,27 @@ public sealed class BffAccessTests
         AdminBff.IsSecure(sessionCookie).Should().BeFalse(sessionCookie);
     }
 
+    // A browser drops a SameSite=None cookie that is not Secure, so over plain http the sign-in could never come back
+    // (ID2129); a test client keeps it anyway, which is how the flow above passed while a browser failed.
+    [TestCase("https://localhost/signin-oidc", "https://localhost")]
+    [TestCase("http://localhost/signin-oidc", "http://localhost")]
+    public async Task TheSignInsCorrelationCookie_ShouldBeLax_SoABrowserKeepsIt(string redirectUri, string baseAddress)
+    {
+        await using var bff = AdminBff.Create(
+            TestEnvironment.Redis.GetConnectionString(), Identity.BaseAddress.AbsoluteUri, ("Bff:RedirectUri", redirectUri));
+        using var client = bff.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri(baseAddress)
+        });
+
+        var login = await client.GetAsync("/login");
+
+        login.StatusCode.Should().Be(HttpStatusCode.Redirect, await login.Content.ReadAsStringAsync());
+        login.Headers.GetValues("Set-Cookie").Single(cookie => cookie.StartsWith("OpenIddict.Client.State"))
+            .Should().ContainEquivalentOf("samesite=lax");
+    }
+
     [Test]
     public async Task BehindATrustedProxy_ASignInForwardedAsHttps_ShouldStart()
     {

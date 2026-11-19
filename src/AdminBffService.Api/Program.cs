@@ -120,6 +120,11 @@ try
     builder.Services.AddOptions<OpenIddictClientAspNetCoreOptions>()
         .Configure<IOptions<AdminBffOptions>>((aspNetCore, settings) =>
         {
+            // The correlation cookie only has to come back with the identity provider's redirect, a top-level GET (the
+            // code arrives in the query): Lax is enough. OpenIddict's default, None, is for a form_post return, and a
+            // browser drops a SameSite=None cookie that is not Secure — every sign-in over plain http would fail.
+            aspNetCore.CookieBuilder.SameSite = SameSiteMode.Lax;
+
             if (!settings.Value.IsPublicAddressHttps)
             {
                 aspNetCore.DisableTransportSecurityRequirement = true;
