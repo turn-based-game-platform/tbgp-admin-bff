@@ -28,4 +28,12 @@ public sealed class AdminBffOptions
 
     /// <summary>Refresh the access token when it is within this window of expiry.</summary>
     public TimeSpan RefreshWindow { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Whether the BFF's public address — where the identity provider sends the browser back, <see cref="RedirectUri"/> —
+    /// is https: its cookies are then <c>Secure</c> and its sign-in takes only https requests. A local address over plain
+    /// http (the local stack) lifts both.
+    /// </summary>
+    public bool IsPublicAddressHttps =>
+        Uri.TryCreate(RedirectUri, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps;
 }

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -185,6 +186,73 @@ public sealed class BffAccessTests
         var response = await client.GetAsync("/api/admin/systems");
 
         await AdminBff.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "General.Unauthorized");
+    }
+
+    // ── https by the BFF's public address ────────────────────────────────────────────────────────
+
+    [Test]
+    public async Task OnAnHttpsAddress_TheSessionCookie_ShouldBeSecure()
+    {
+        var (browser, sessionCookie) = await AdminBff.SignInThroughAsync(Bff, "https://localhost");
+        browser.Dispose();
+
+        AdminBff.IsSecure(sessionCookie).Should().BeTrue(sessionCookie);
+    }
+
+    // OpenIddict throws here: an https deployment reached over plain http is a misconfiguration (an edge proxy the BFF
+    // does not trust), so it is the deployment's error — a 500 the operator sees in the logs, not the browser's 4xx.
+    [Test]
+    public async Task OnAnHttpsAddress_ASignInOverPlainHttp_ShouldNotStart()
+    {
+        using var client = Bff.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("http://localhost")
+        });
+
+        var response = await client.GetAsync("/login");
+
+        await AdminBff.ShouldBeProblem(response, HttpStatusCode.InternalServerError, "General.Internal");
+        response.Headers.Location.Should().BeNull("the browser is not sent on to the identity provider");
+    }
+
+    [Test]
+    public async Task OnALocalHttpAddress_TheSignIn_ShouldRunOverHttp_WithACookieThatIsNotSecure()
+    {
+        TestLog.Arrange("a BFF whose public address is local and plain http, as on the local stack");
+        await using var bff = AdminBff.Create(
+            TestEnvironment.Redis.GetConnectionString(), Identity.BaseAddress.AbsoluteUri,
+            ("Bff:RedirectUri", "http://localhost/signin-oidc"));
+
+        TestLog.Act("an admin goes through the whole sign-in flow over http");
+        var (browser, sessionCookie) = await AdminBff.SignInThroughAsync(bff, "http://localhost");
+        browser.Dispose();
+
+        TestLog.Assert("signed in; the session cookie is not Secure — a browser would not send it back over http");
+        AdminBff.IsSecure(sessionCookie).Should().BeFalse(sessionCookie);
+    }
+
+    [Test]
+    public async Task BehindATrustedProxy_ASignInForwardedAsHttps_ShouldStart()
+    {
+        TestLog.Arrange("a BFF on an https address behind the edge proxy it trusts, which takes TLS off");
+        await using var bff = AdminBff.Create(
+                TestEnvironment.Redis.GetConnectionString(), Identity.BaseAddress.AbsoluteUri,
+                ("ForwardedHeaders:KnownProxies:0", EdgeProxy.Address.ToString()))
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, EdgeProxy>()));
+        using var client = bff.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("http://localhost")
+        });
+        client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
+
+        TestLog.Act("the proxy forwards a browser's sign-in over http, naming https as the browser's scheme");
+        var response = await client.GetAsync("/login");
+
+        TestLog.Assert("the sign-in starts: the browser is sent on to the identity provider");
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect, await response.Content.ReadAsStringAsync());
+        response.Headers.Location!.AbsoluteUri.Should().StartWith(new Uri(Identity.BaseAddress, "connect/authorize").AbsoluteUri);
     }
 
     // ── CSRF header ──────────────────────────────────────────────────────────────────────────────

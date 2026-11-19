@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Client.AspNetCore;
 
@@ -43,7 +44,7 @@ public static class AuthEndpoints
     private static async Task<IResult> SignInOidc(
         HttpContext httpContext,
         ISessionStore sessionStore,
-        IHostEnvironment environment,
+        IOptions<AdminBffOptions> settings,
         ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
@@ -87,8 +88,8 @@ public static class AuthEndpoints
             new CookieOptions
             {
                 HttpOnly = true,
-                // Secure only in production — local dev runs over plain HTTP.
-                Secure = !environment.IsDevelopment(),
+                // Secure whenever the BFF's public address is https; a local one over plain http cannot carry it.
+                Secure = settings.Value.IsPublicAddressHttps,
                 SameSite = SameSiteMode.Strict,
                 Path = "/"
             });

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using OpenIddict.Client;
+using OpenIddict.Client.AspNetCore;
 using Platform.Shared.Caching;
 using Platform.Shared.Security;
 using Platform.Shared.Web;
@@ -88,20 +89,8 @@ try
             options.AddDevelopmentEncryptionCertificate()
                    .AddDevelopmentSigningCertificate();
 
-            var aspNetCore = options.UseAspNetCore()
+            options.UseAspNetCore()
                 .EnableRedirectionEndpointPassthrough();
-
-            // Local dev runs over HTTP (identity on http://localhost); production
-            // must keep the HTTPS transport requirement for the challenge flow.
-            if (builder.Environment.IsDevelopment())
-            {
-                aspNetCore.DisableTransportSecurityRequirement();
-
-                // The correlation cookie is marked Secure by default, so a browser
-                // (or test client) over plain HTTP would never send it back, breaking
-                // the state validation on /signin-oidc (OpenIddict error ID2129).
-                aspNetCore.Configure(o => o.CookieBuilder.SecurePolicy = CookieSecurePolicy.None);
-            }
 
             options.UseSystemNetHttp();
 
@@ -119,6 +108,19 @@ try
             RedirectUri = new Uri(settings.Value.RedirectUri, UriKind.Absolute),
             Scopes = { "openid", "profile", "offline_access", PlatformAdminRequirement.RequiredScope }
         }));
+
+    // The BFF's own public address decides whether its sign-in runs over https. An https address keeps OpenIddict's
+    // https requirement and its Secure correlation cookie; a local address over plain http (the local stack) lifts both —
+    // a browser never sends a Secure cookie back over http, so the state check on /signin-oidc would fail (ID2129).
+    builder.Services.AddOptions<OpenIddictClientAspNetCoreOptions>()
+        .Configure<IOptions<AdminBffOptions>>((aspNetCore, settings) =>
+        {
+            if (!settings.Value.IsPublicAddressHttps)
+            {
+                aspNetCore.DisableTransportSecurityRequirement = true;
+                aspNetCore.CookieBuilder.SecurePolicy = CookieSecurePolicy.None;
+            }
+        });
 
     // YARP reverse proxy with Bearer token propagation: the proxy pipeline obtains the session's token
     // (SessionAccessTokenMiddleware), the transform attaches it.
