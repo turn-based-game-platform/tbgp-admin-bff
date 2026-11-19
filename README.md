@@ -27,11 +27,34 @@ A BFF is a thin proxy — **single project**, no Domain/Application/Infrastructu
 1. Browser → `/login` → OpenIddict challenge → Identity Service `/connect/authorize` (PKCE)
 2. Identity issues code → BFF exchanges at `/connect/token` → access + refresh token
 3. BFF stores tokens in **Redis** under the SHA-256 of a new random secret (sliding expiration 1h); the session's own id is a UUIDv7, the value the logs carry
-4. Browser gets only the secret, in an `HttpOnly + SameSite=Strict` cookie
+4. Browser gets only the secret, in an `HttpOnly + SameSite=Strict` cookie, `Secure` when the BFF's public address is https
 5. Every route requires a session whose access token carries `platform.admin`: no session → 401, no scope → 403
 6. BFF attaches `Bearer` access token to downstream calls (YARP transform)
 7. Silent refresh: BFF uses refresh token when access token nears expiry
 8. Logout: BFF deletes Redis session + calls `/connect/revoke` + clears cookie
+
+The state of a sign-in, between `/login` and `/signin-oidc`, is protected by ASP.NET Core Data Protection, whose key ring
+lives in Redis (`admin-bff:data-protection:keys`, application name `admin-bff`): a sign-in started on one instance
+completes on another, and a restart loses none. The OpenIddict client's own encryption and signing keys are ephemeral — in
+memory, new at each start: with Data Protection they protect nothing.
+
+## Settings
+
+`appsettings.json` holds only the BFF's behaviour — the log levels, the rate limits, the OpenIddict client's id, the
+session's sliding lifetime and refresh window, the platform version, the console log — and is the same everywhere. A
+deployment's environment comes from its environment file, `/run/secrets/environment.json`, a JSON file shaped like
+`appsettings.json` and read over it (required in Production); the local stack gives the same keys as environment
+variables. A missing or invalid value stops the start, naming the key.
+
+| Key | What |
+|---|---|
+| `ConnectionStrings:redis` | Redis — the sessions and the key ring of the sign-in |
+| `Bff:IdentityUrl`, `Bff:ChatUrl`, `Bff:GameUrl`, `Bff:NotificationUrl`, `Bff:UserBffUrl` | The components behind the proxy and in the systems overview, inside the deployment's network |
+| `Bff:Authority` | The identity provider's public address: https, or plain http only when it is local |
+| `Bff:RedirectUri` | The BFF's own public address of the sign-in's return (`…/signin-oidc`): https, or plain http only when it is local. Its scheme decides: on https the cookies are `Secure` and the sign-in takes only https requests |
+| `Bff:ClientSecret` | The OpenIddict client's secret at the identity provider |
+| `Serilog:WriteTo:Seq:Name`, `Serilog:WriteTo:Seq:Args:serverUrl` | The Seq sink (`Seq`) and its address — required in Production |
+| `ForwardedHeaders:KnownNetworks`, `ForwardedHeaders:KnownProxies` | The edge proxies whose `X-Forwarded-*` headers are trusted — behind a proxy that takes TLS off, needed for an https `Bff:RedirectUri` (otherwise every sign-in fails) |
 
 ## Routes (spec §6.3)
 
