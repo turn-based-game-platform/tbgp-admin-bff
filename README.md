@@ -41,10 +41,11 @@ memory, new at each start: with Data Protection they protect nothing.
 ## Settings
 
 `appsettings.json` holds only the BFF's behaviour — the log levels, the rate limits, the OpenIddict client's id, the
-session's sliding lifetime and refresh window, the platform version, the console log — and is the same everywhere. A
-deployment's environment comes from its environment file, `/run/secrets/environment.json`, a JSON file shaped like
-`appsettings.json` and read over it (required in Production); the local stack gives the same keys as environment
-variables. A missing or invalid value stops the start, naming the key.
+session's sliding lifetime and refresh window, the console log — and is the same everywhere. A deployment's environment
+comes from its environment file, `/run/secrets/environment.json`, a JSON file shaped like `appsettings.json` and read
+over it (required in Production); the local stack gives the same keys as environment variables. The platform's version
+is the release's, which its compose file gives (`local` on the local stack). A missing or invalid value stops the
+start, naming the key.
 
 | Key | What |
 |---|---|
@@ -53,6 +54,7 @@ variables. A missing or invalid value stops the start, naming the key.
 | `Bff:Authority` | The identity provider's public address: https, or plain http only when it is local |
 | `Bff:RedirectUri` | The BFF's own public address of the sign-in's return (`…/signin-oidc`): https, or plain http only when it is local. Its scheme decides: on https the cookies are `Secure` and the sign-in takes only https requests |
 | `Bff:ClientSecret` | The OpenIddict client's secret at the identity provider |
+| `Platform:Version` | The platform's version, which the systems overview reports — the release's (`Platform__Version` in its compose file), not this BFF's |
 | `Serilog:WriteTo:Seq:Name`, `Serilog:WriteTo:Seq:Args:serverUrl` | The Seq sink (`Seq`) and its address — required in Production |
 | `ForwardedHeaders:KnownNetworks`, `ForwardedHeaders:KnownProxies` | The edge proxies whose `X-Forwarded-*` headers are trusted — behind a proxy that takes TLS off, needed for an https `Bff:RedirectUri` (otherwise every sign-in fails) |
 
