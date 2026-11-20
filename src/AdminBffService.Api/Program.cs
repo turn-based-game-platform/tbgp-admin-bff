@@ -42,7 +42,7 @@ try
     builder.Services.AddSingleton<IValidateOptions<AdminBffOptions>, AdminBffOptionsValidator>();
 
     // Platform release version (the product bundle) reported in the systems overview; separate from this
-    // BFF's own build version. Source of truth is the platform BOM (release-train.md); set per deploy.
+    // BFF's own build version. The release gives it (Platform:Version); a start without it stops with the key's name.
     builder.Services.AddOptions<PlatformOptions>()
         .Bind(builder.Configuration.GetSection(PlatformOptions.SectionName))
         .Validate(

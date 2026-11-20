@@ -12,7 +12,8 @@ namespace TurnBasedGame.AdminBffService.Tests;
 [TestFixture]
 public sealed class SettingsAtStartTests
 {
-    // What a deployment's environment file gives the BFF; the rest is its committed appsettings.json.
+    // What a deployment's environment file gives the BFF, and the platform's version the release gives it; the rest is
+    // its committed appsettings.json.
     private static readonly (string Key, string Value)[] Environment =
     [
         ("ConnectionStrings:redis", "127.0.0.1:9,connectTimeout=500"),
@@ -23,7 +24,8 @@ public sealed class SettingsAtStartTests
         ("Bff:UserBffUrl", AdminBff.ClosedPort),
         ("Bff:Authority", "http://identity.localhost"),
         ("Bff:ClientSecret", "a-test-secret"),
-        ("Bff:RedirectUri", "https://localhost/signin-oidc")
+        ("Bff:RedirectUri", "https://localhost/signin-oidc"),
+        ("Platform:Version", "9.9.9")
     ];
 
     [Test]
