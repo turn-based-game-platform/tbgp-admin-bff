@@ -1,0 +1,15 @@
+# Normalize line endings deterministically, independent of each dev's core.autocrlf.
+# The repository stores LF; the working tree is checked out as CRLF to match
+# .editorconfig (end_of_line = crlf), so `dotnet format` no longer produces phantom
+# line-ending churn.
+* text=auto eol=crlf
+
+# Files that must stay LF (consumed by Linux shells / container tooling).
+*.sh text eol=lf
+
+# Common binary assets — never normalized.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary

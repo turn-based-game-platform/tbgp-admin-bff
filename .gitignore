@@ -417,3 +417,6 @@ __pycache__/
 
 # Windows
 Thumbs.db
+# Local development settings (secrets) — never commit
+appsettings.Development.json
+

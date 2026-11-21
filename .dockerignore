@@ -1,0 +1,10 @@
+# Only what the image build needs goes into the build context.
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+tests/
