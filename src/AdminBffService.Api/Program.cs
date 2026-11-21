@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using OpenIddict.Client;
+using OpenIddict.Client.AspNetCore;
 using Platform.Shared.Caching;
 using Platform.Shared.Security;
 using Platform.Shared.Web;
@@ -18,6 +19,10 @@ LoggingExtensions.ConfigurePlatformBootstrapLogger();
 try
 {
     var builder = WebApplication.CreateBuilder(args);
+
+    // First: the deployment's environment (addresses, connection strings, secrets) is the last configuration layer,
+    // and every registration below reads its settings when it is added.
+    builder.UsePlatformEnvironmentFile();
 
     builder.UsePlatformSerilog();
 
@@ -37,7 +42,7 @@ try
     builder.Services.AddSingleton<IValidateOptions<AdminBffOptions>, AdminBffOptionsValidator>();
 
     // Platform release version (the product bundle) reported in the systems overview; separate from this
-    // BFF's own build version. Source of truth is the platform BOM (release-train.md); set per deploy.
+    // BFF's own build version. The release gives it (Platform:Version); a start without it stops with the key's name.
     builder.Services.AddOptions<PlatformOptions>()
         .Bind(builder.Configuration.GetSection(PlatformOptions.SectionName))
         .Validate(
@@ -45,11 +50,13 @@ try
             $"{PlatformOptions.SectionName}:{nameof(PlatformOptions.Version)} is required.")
         .ValidateOnStart();
 
-    // Shared Redis: one pooled connection serving IDistributedCache (server-side BFF
-    // sessions, sliding expiration) and Redis's readiness check. Aspire injects
-    // ConnectionStrings:redis; Redis:ConnectionString (appsettings) is the non-Aspire fallback.
+    // Shared Redis (ConnectionStrings:redis): one pooled connection serving IDistributedCache (server-side BFF
+    // sessions, sliding expiration) and Redis's readiness check.
     builder.Services.AddPlatformRedis(builder.Configuration);
     builder.Services.AddScoped<ISessionStore, RedisSessionStore>();
+
+    // The keys protecting a sign-in's state, on the same Redis: shared by every instance, kept across restarts.
+    builder.Services.AddKeyRingInRedis();
     // Scoped: TokenService depends on the scoped OpenIddictClientService.
     builder.Services.AddScoped<ITokenService, TokenService>();
 
@@ -82,23 +89,13 @@ try
             // Data Protection (below), so token storage must be disabled.
             options.DisableTokenStorage();
 
-            options.AddDevelopmentEncryptionCertificate()
-                   .AddDevelopmentSigningCertificate();
+            // The client will not start without an encryption and a signing key, but with Data Protection (below) they
+            // protect nothing: keys in memory, new at each start — no certificate to create, store or rotate.
+            options.AddEphemeralEncryptionKey()
+                   .AddEphemeralSigningKey();
 
-            var aspNetCore = options.UseAspNetCore()
+            options.UseAspNetCore()
                 .EnableRedirectionEndpointPassthrough();
-
-            // Local dev runs over HTTP (identity on http://localhost); production
-            // must keep the HTTPS transport requirement for the challenge flow.
-            if (builder.Environment.IsDevelopment())
-            {
-                aspNetCore.DisableTransportSecurityRequirement();
-
-                // The correlation cookie is marked Secure by default, so a browser
-                // (or test client) over plain HTTP would never send it back, breaking
-                // the state validation on /signin-oidc (OpenIddict error ID2129).
-                aspNetCore.Configure(o => o.CookieBuilder.SecurePolicy = CookieSecurePolicy.None);
-            }
 
             options.UseSystemNetHttp();
 
@@ -116,6 +113,24 @@ try
             RedirectUri = new Uri(settings.Value.RedirectUri, UriKind.Absolute),
             Scopes = { "openid", "profile", "offline_access", PlatformAdminRequirement.RequiredScope }
         }));
+
+    // The BFF's own public address decides whether its sign-in runs over https. An https address keeps OpenIddict's
+    // https requirement and its Secure correlation cookie; a local address over plain http (the local stack) lifts both —
+    // a browser never sends a Secure cookie back over http, so the state check on /signin-oidc would fail (ID2129).
+    builder.Services.AddOptions<OpenIddictClientAspNetCoreOptions>()
+        .Configure<IOptions<AdminBffOptions>>((aspNetCore, settings) =>
+        {
+            // The correlation cookie only has to come back with the identity provider's redirect, a top-level GET (the
+            // code arrives in the query): Lax is enough. OpenIddict's default, None, is for a form_post return, and a
+            // browser drops a SameSite=None cookie that is not Secure — every sign-in over plain http would fail.
+            aspNetCore.CookieBuilder.SameSite = SameSiteMode.Lax;
+
+            if (!settings.Value.IsPublicAddressHttps)
+            {
+                aspNetCore.DisableTransportSecurityRequirement = true;
+                aspNetCore.CookieBuilder.SecurePolicy = CookieSecurePolicy.None;
+            }
+        });
 
     // YARP reverse proxy with Bearer token propagation: the proxy pipeline obtains the session's token
     // (SessionAccessTokenMiddleware), the transform attaches it.

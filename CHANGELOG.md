@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-20
+
+### Added
+
+- The service image: a two-stage `Dockerfile` — built in the .NET SDK image, run on the chiseled ASP.NET Core 10.0.15
+  runtime (no shell, a non-root user), both base images pinned by digest; the package-feed token is a BuildKit secret
+  that never lands in a layer.
+- The main pipeline: a merge to `main` runs the gate again, pushes the image to GHCR (tags: the version and
+  `sha-<commit>`) and puts the annotated tag `vX.Y.Z`, naming the image digest, on the merge commit; a version already
+  tagged stops the run, so every merge to `main` carries a new version.
+
+### Changed
+
+- **The platform's version comes from the release** (`Platform:Version`): it left `appsettings.json` for the platform's
+  compose file, which gives both BFFs one, so a platform release no longer takes a release of this BFF; the local
+  stack gives `local`. A start without it still stops, naming the key.
+- **A deployment's environment comes from its environment file** (`Platform.Shared.*` **1.25.0**): the BFF reads `/run/secrets/environment.json` over `appsettings.json` as its last configuration layer, and in Production it does not start without it. `appsettings.json` keeps only the behaviour — the log levels, the rate limits, the client's id, the session's lifetimes, the console log: the components behind the proxy, the identity provider, the BFF's own public address, the client secret, Redis and Seq left it with their `localhost` defaults and the local client secret, so a deployment that forgets one stops at start, naming the key, instead of reaching for `localhost`. The local stack gives the same keys as environment variables.
+- **HTTPS is decided by the BFF's public address**, `Bff:RedirectUri`, not by the environment's name: on https the session cookie and the sign-in's correlation cookie are `Secure` and the sign-in takes only https requests; plain http is accepted only for a local address (`localhost`, a name under `.localhost`, a loopback address), and any other http `Bff:RedirectUri` or `Bff:Authority` stops the start, naming the key. It was `Development` that lifted both: a stack on `localhost` running as Production could not sign in over http, and a deployment left in Development would have sent its cookies without `Secure`. Behind an edge proxy that takes TLS off, the proxy must be trusted in `ForwardedHeaders`, or every sign-in fails.
+- **The OpenIddict client's keys are ephemeral** — in memory, new at each start — instead of development certificates created in the machine's certificate store: the client needs keys to start, but with Data Protection they protect nothing.
+- **The logs go to Seq when the environment names it:** in Production `Serilog:WriteTo:Seq:Args:serverUrl` is required, elsewhere optional — the tests no longer ship their logs to a local Seq (they also run in about half the time).
+- **Redis is read from `ConnectionStrings:redis` only** (the name the local stack gives it); `Redis:ConnectionString` is gone.
+
+### Fixed
+
+- **A browser could never complete a sign-in over plain http** (a local address): the sign-in's correlation cookie
+  went out as `SameSite=None` without `Secure`, which browsers drop, so the return to `/signin-oidc` failed (ID2129);
+  test clients keep such a cookie, which hid it. It is `SameSite=Lax` now, over https too — the identity provider
+  returns by a top-level GET, which Lax lets through.
+- **A sign-in in progress failed across a restart, a new container or a second instance:** the keys protecting its state (ASP.NET Core Data Protection) lived in the process's file system — lost with the container, never shared. They live in Redis now (`admin-bff:data-protection:keys`), under the BFF's own application name, so a sign-in started on one instance completes on another.
+- **A proxied request's query reached the logs:** YARP wrote "Proxying to" the service's address with its query at
+  Information — a registry's search text and filters, the hub's connection token, shipped to Seq. The `Yarp`
+  category starts at Warning now, and a test checks that no line carries a proxied request's query.
+
+### Security
+
+- **Each package is restored from one source only** (`packageSourceMapping` in `nuget.config`): `Platform.Shared.*`
+  from the platform's feed, everything else from nuget.org — the image's build too. NuGet took a package from
+  whichever source answered first, so the same id and version published on nuget.org could have reached a build (the
+  warning NU1507 said so).
+
+### Dependencies
+
+- Moved the .NET packages to the security servicing release **10.0.15** (from 10.0.13), the pinned `System.Security.Cryptography.Pkcs` and `.Xml` with them.
+- Bumped `Platform.Shared.*` to **1.23.1** (its own .NET packages on 10.0.15; nothing changes here), then **1.25.0** (the environment file; Redis read from one key; Seq required in Production).
+- Added `Microsoft.AspNetCore.DataProtection.StackExchangeRedis` **10.0.15** (the key ring in Redis).
+
 ## [0.3.0] - 2026-11-09
 
 ### Added

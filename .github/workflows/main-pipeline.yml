@@ -1,0 +1,103 @@
+name: Main Pipeline
+
+# A merge to main releases this service: the gate runs again, the image goes to GHCR (tags: the version and
+# sha-<commit>, never latest) and the merge commit gets the annotated tag v<version>, whose message names the image by
+# digest - that digest is what the platform release pins. A version that already has its tag stops the run before
+# anything is published: every merge to main carries a new <VersionPrefix>.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # the version tag
+  packages: write   # the image in GHCR
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      # Platform.Shared.* (the platform-shared org) and TurnBasedGame.Contracts (this org) are private GitHub Packages:
+      # restore needs a PAT with read:packages for both orgs - the PACKAGES_READ_TOKEN repository secret.
+      NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.PACKAGES_READ_TOKEN }}
+      NuGetPackageSourceCredentials_tbgp: Username=${{ github.actor }};Password=${{ secrets.PACKAGES_READ_TOKEN }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the tags: is this version released already?
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version
+        id: version
+        run: |
+          version=$(dotnet msbuild src/AdminBffService.Api/AdminBffService.Api.csproj -getProperty:VersionPrefix)
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version is released already - raise <VersionPrefix> in Directory.Build.props"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Verify formatting (whitespace, style, analyzers)
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Test
+        run: dotnet test --no-build --configuration Release --verbosity normal
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false   # a plain image manifest: the digest names the image itself
+          secrets: |
+            nuget_token=${{ secrets.PACKAGES_READ_TOKEN }}
+          build-args: |
+            SOURCE_REVISION=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:sha-${{ steps.version.outputs.short }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+
+      - name: Version tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "image $IMAGE@$DIGEST" "$GITHUB_SHA"
+          git push origin "v$VERSION"
+          {
+            echo "### $IMAGE:$VERSION"
+            echo
+            echo "- digest: \`$DIGEST\`"
+            echo "- tag: \`v$VERSION\` on \`$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"

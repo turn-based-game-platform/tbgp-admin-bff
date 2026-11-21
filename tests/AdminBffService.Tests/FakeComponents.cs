@@ -105,7 +105,7 @@ public sealed class FakeComponents : IAsyncDisposable
         _app.Map("/{component}/{**path}", (string component, string? path, HttpRequest request) =>
         {
             Forwarded.Enqueue(new ForwardedRequest(
-                component, request.Method, $"/{path}", request.Headers.Authorization.ToString()));
+                component, request.Method, $"/{path}{request.QueryString}", request.Headers.Authorization.ToString()));
             return Results.Json(new { component });
         });
     }
@@ -127,6 +127,6 @@ public enum FakeReadiness
     Down
 }
 
-/// <summary>One request the proxy forwarded: to which component, the method, the path under the component and
-/// the Authorization header it carried.</summary>
+/// <summary>One request the proxy forwarded: to which component, the method, the path under the component with its
+/// query and the Authorization header it carried.</summary>
 public sealed record ForwardedRequest(string Component, string Method, string Path, string Authorization);

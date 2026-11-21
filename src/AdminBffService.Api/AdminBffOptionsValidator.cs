@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Platform.Shared.Kernel.Hosting;
 
 namespace TurnBasedGame.AdminBffService.Api;
 
@@ -31,6 +32,20 @@ public sealed class AdminBffOptionsValidator : IValidateOptions<AdminBffOptions>
         foreach (var (key, _) in addresses.Where(address => !IsHttpAddress(address.Value)))
         {
             yield return $"{Section}:{key} must be an absolute http(s) address.";
+        }
+
+        // The addresses a browser follows — the identity provider's and the BFF's own — are public: plain http only for a
+        // local one. The components behind the BFF are reached inside the deployment's network, over whatever it uses.
+        var publicAddresses = new (string Key, string? Value)[]
+        {
+            (nameof(AdminBffOptions.Authority), options.Authority),
+            (nameof(AdminBffOptions.RedirectUri), options.RedirectUri)
+        };
+
+        foreach (var (key, _) in publicAddresses.Where(address =>
+                     IsHttpAddress(address.Value) && !PublicAddress.IsAllowed(new Uri(address.Value!, UriKind.Absolute))))
+        {
+            yield return $"{Section}:{key} must be {PublicAddress.Requirement}.";
         }
 
         if (string.IsNullOrWhiteSpace(options.ClientId))

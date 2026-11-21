@@ -1,13 +1,13 @@
 <Project>
 
   <PropertyGroup>
-    <!-- This service's own product version (independent SemVer, pre-1.0). It advances on this
-         service's own functional changes; dependency-only library bumps do NOT bump it, and
-         services version independently of one another. Separate from the Platform.Shared.*
-         library version. The platform release (the bundle of service versions) is tracked in the
-         platform BOM (release-train.md in the architecture docs). Stamped into AssemblyInformationalVersion
-         (<version>+<gitSha>) and served at GET /version. -->
-    <VersionPrefix>0.3.0</VersionPrefix>
+    <!-- This service's own product version (independent SemVer, pre-1.0), separate from the
+         Platform.Shared.* library version; services version independently of one another. Every merge
+         to main releases the service - its image in GHCR and the tag v<version> - so it carries a new
+         version, a dependency-only change included: the main pipeline refuses a version already tagged.
+         The platform release (the bundle of service versions) lives in the tbgp-deploy repository.
+         Stamped into AssemblyInformationalVersion (<version>+<gitSha>) and served at GET /version. -->
+    <VersionPrefix>0.4.0</VersionPrefix>
   </PropertyGroup>
 
   <!-- Stamp the git commit into AssemblyInformationalVersion (<version>+<sha>) so GET /version
