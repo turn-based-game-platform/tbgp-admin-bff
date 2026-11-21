@@ -25,4 +25,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-resolute-chiseled-extra@sha256:728d
 WORKDIR /app
 COPY --from=build /app .
 EXPOSE 8080
+# Docker learns that the process is ready, not only started: it runs this program with --healthcheck, which asks the
+# running process's /ready (the exec form - the image has no shell). Every 5 s while it starts, every 30 s after.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s --retries=3 \
+    CMD ["dotnet", "TurnBasedGame.AdminBffService.Api.dll", "--healthcheck"]
 ENTRYPOINT ["dotnet", "TurnBasedGame.AdminBffService.Api.dll"]
