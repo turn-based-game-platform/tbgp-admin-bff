@@ -7,7 +7,7 @@
          version, a dependency-only change included: the main pipeline refuses a version already tagged.
          The platform release (the bundle of service versions) lives in the tbgp-deploy repository.
          Stamped into AssemblyInformationalVersion (<version>+<gitSha>) and served at GET /version. -->
-    <VersionPrefix>0.4.0</VersionPrefix>
+    <VersionPrefix>0.5.0</VersionPrefix>
   </PropertyGroup>
 
   <!-- Stamp the git commit into AssemblyInformationalVersion (<version>+<sha>) so GET /version
