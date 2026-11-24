@@ -16,7 +16,7 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 - **Testing:** NUnit 4, FluentAssertions 7, Testcontainers (Redis — the platform's `TestImages`), `Platform.Shared.Testing` (`FakeIdentityServer`, the OIDC authority), `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`, for the milestone lines)
 
 ## Forbidden Patterns
-- **Tokens on the frontend** — the browser only ever holds a random secret in a cookie; access/refresh tokens live in Redis only (blueprint §12.1)
+- **Tokens on the frontend** — the browser only ever holds a random secret in a cookie; access/refresh tokens live in Redis only
 - **Password grant** — Authorization Code + PKCE only
 - **Controllers** — Minimal APIs only
 - **Business logic and composites of domain data** — the BFF proxies; it owns no domain, and the SPA composes its screens from the ordinary routes
@@ -24,7 +24,7 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 - **Hardcoded downstream URLs** — service addresses come from configuration
 
 ## Architectural Rules
-- **Single project:** `TurnBasedGame.AdminBffService.Api` (`.Api` suffix — any HTTP API project carries it, blueprint §21)
+- **Single project:** `TurnBasedGame.AdminBffService.Api` (`.Api` suffix — any HTTP API project carries it)
 - **Session cookie:** `HttpOnly`, `SameSite=Strict`, `Secure` when the BFF's public address is https; its value is a random secret (`SessionSecret`, 32 bytes) the server does not keep. The session's key in Redis is the secret's SHA-256, and the session's own id (a UUIDv7) is what the logs carry
 - **HTTPS by the public address:** the scheme of `Bff:RedirectUri` decides, never the environment's name — https: the session and correlation cookies are `Secure` and OpenIddict takes the sign-in only over https; a local address over plain http (the local stack) lifts both. `Bff:Authority` and `Bff:RedirectUri` are https, or plain http only when local; anything else stops the start. Behind an edge proxy that takes TLS off, `ForwardedHeaders` must trust it, or every sign-in fails (a 500: a deployment error)
 - **Key ring:** the Data Protection keys (they protect the sign-in's state between `/login` and `/signin-oidc`) live in Redis under `admin-bff:data-protection:keys`, application name `admin-bff` (`Auth/KeyRing.cs`), unencrypted by choice (`NullXmlEncryptor`) — that Redis holds the sessions' tokens anyway. The OpenIddict client's encryption and signing keys are ephemeral (in memory, new at each start): with Data Protection they protect nothing
