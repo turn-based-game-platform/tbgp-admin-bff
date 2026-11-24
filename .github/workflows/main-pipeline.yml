@@ -43,6 +43,10 @@ jobs:
             echo "::error::v$version is released already - raise <VersionPrefix> in Directory.Build.props"
             exit 1
           fi
+          if ! grep -q "^## \[${version//./\\.}\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version - the release's page is made of it"
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
@@ -101,3 +105,25 @@ jobs:
             echo "- digest: \`$DIGEST\`"
             echo "- tag: \`v$VERSION\` on \`$GITHUB_SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The version's page on GitHub, made of this repository's own files only: its changelog section, every image the
+      # version pushed by digest (the tag's message), the changes since the version before.
+      - name: Release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          previous=$(git tag --list 'v*' --sort=-version:refname | { grep -vx "v$VERSION" || true; } | sed -n 1p)
+          {
+            awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {p = 1; next} /^## \[/ {p = 0} p' CHANGELOG.md
+            echo
+            echo "**Images**"
+            echo
+            git tag --list --format='%(contents)' "v$VERSION" | sed -n 's/^image \(.*\)$/- `\1`/p'
+            if [ -n "$previous" ]; then
+              echo
+              echo "**Changes:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...v$VERSION"
+            fi
+          } > "$notes"
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$notes"
