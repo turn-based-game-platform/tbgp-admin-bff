@@ -4,7 +4,7 @@ using Yarp.ReverseProxy.Transforms;
 namespace TurnBasedGame.AdminBffService.Api.Proxy;
 
 /// <summary>
-/// Builds YARP route/cluster configuration for the Admin BFF (spec §6.3). All
+/// Builds YARP route/cluster configuration for the Admin BFF. All
 /// routes proxy to admin endpoints of the Identity/Chat/Game services and the
 /// Notification SignalR hub (admin:monitoring group). Every route needs an admin
 /// session (the default authorization policy); the Bearer access token is attached

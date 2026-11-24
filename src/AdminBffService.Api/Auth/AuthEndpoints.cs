@@ -115,7 +115,7 @@ public static class AuthEndpoints
 
     /// <summary>
     /// Logout: delete the Redis session and clear the session cookie, then revoke the refresh token at the
-    /// Identity Service (blueprint §12.2). The session goes first, so the admin is signed out here even when the
+    /// Identity Service. The session goes first, so the admin is signed out here even when the
     /// Identity Service cannot be reached; the revocation is best effort.
     /// </summary>
     private static async Task<IResult> Logout(
