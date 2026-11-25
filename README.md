@@ -78,6 +78,9 @@ start, naming the key.
 
 `/login`, `/signin-oidc`, `/logout` and the process's own `/health`, `/ready`, `/version` are anonymous. Every `/api` request carries `X-CSRF: 1`.
 
+A request's body is at most 64 KB, past it a 413; an email template's create or change takes 256 KB — what the
+Identity Service takes there, a template's HTML.
+
 ## Build & Test
 
 ```bash

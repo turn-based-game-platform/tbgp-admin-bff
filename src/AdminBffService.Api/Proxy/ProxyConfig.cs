@@ -12,6 +12,13 @@ namespace TurnBasedGame.AdminBffService.Api.Proxy;
 /// </summary>
 public static class ProxyConfig
 {
+    /// <summary>
+    /// The largest body of an email template's create or change, in bytes: the Identity Service's own limit of those
+    /// routes (an email's HTML with its styles inlined) — so the BFF lets through what the service takes. Every other
+    /// route keeps the platform's default.
+    /// </summary>
+    public const long EmailTemplateBodyBytes = 256 * 1024;
+
     public static (IReadOnlyList<RouteConfig> Routes, IReadOnlyList<ClusterConfig> Clusters) Build(AdminBffOptions options)
     {
         var routes = new List<RouteConfig>
@@ -20,8 +27,10 @@ public static class ProxyConfig
             Route("identity", "/api/admin/players/{**catch-all}", "identity-admin-players", stripPrefix: "/api"),
             // Identity: deactivation is one endpoint with the player's own, under /players — strip /api/admin.
             Route("identity", "/api/admin/players/{id}/deactivate", "identity-deactivate", stripPrefix: "/api/admin", methods: ["POST"]),
-            // Identity: the email templates keep the /admin prefix — strip /api.
-            Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates", stripPrefix: "/api"),
+            // Identity: the email templates keep the /admin prefix — strip /api; a template's HTML is the one body past
+            // the platform's default.
+            Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates", stripPrefix: "/api")
+                with { MaxRequestBodySize = EmailTemplateBodyBytes },
             // Chat admin endpoints keep the /admin prefix — strip /api.
             Route("chat", "/api/admin/conversations/{**catch-all}", "chat", stripPrefix: "/api"),
             // Game admin endpoints keep the /admin prefix — strip /api.
