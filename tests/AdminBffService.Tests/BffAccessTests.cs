@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -266,7 +265,7 @@ public sealed class BffAccessTests
         var login = await client.GetAsync("/login");
 
         login.StatusCode.Should().Be(HttpStatusCode.Redirect, await login.Content.ReadAsStringAsync());
-        login.Headers.GetValues("Set-Cookie").Single(cookie => cookie.StartsWith("OpenIddict.Client.State"))
+        login.Headers.GetValues("Set-Cookie").Single(cookie => cookie.StartsWith("OpenIddict.Client.State", StringComparison.Ordinal))
             .Should().ContainEquivalentOf("samesite=lax");
     }
 
@@ -307,7 +306,7 @@ public sealed class BffAccessTests
         TestLog.Assert("its keys are in Redis, under the BFF's own key, one XML element each");
         var keys = await Bff.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase().ListRangeAsync(KeyRing.RedisKey);
         keys.Should().NotBeEmpty();
-        keys.Should().OnlyContain(key => key.ToString().StartsWith("<key "));
+        keys.Should().OnlyContain(key => key.ToString().StartsWith("<key ", StringComparison.Ordinal));
     }
 
     [Test]
@@ -346,7 +345,7 @@ public sealed class BffAccessTests
 
         TestLog.Assert("the second instance completes it: the state reads, a session opens, its cookie is set");
         response.StatusCode.Should().Be(HttpStatusCode.Redirect, await response.Content.ReadAsStringAsync());
-        response.Headers.GetValues("Set-Cookie").Should().Contain(cookie => cookie.StartsWith($"{AuthEndpoints.SessionCookieName}="));
+        response.Headers.GetValues("Set-Cookie").Should().Contain(cookie => cookie.StartsWith($"{AuthEndpoints.SessionCookieName}=", StringComparison.Ordinal));
     }
 
     // ── CSRF header ──────────────────────────────────────────────────────────────────────────────
@@ -509,7 +508,7 @@ public sealed class BffAccessTests
         TestLog.Assert("401 in the BFF, the session deleted and the cookie cleared; nothing proxied");
         await AdminBff.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "General.Unauthorized");
         (await AdminBff.GetSessionAsync(Bff, secret)).Should().BeNull();
-        response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;"));
+        response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;", StringComparison.Ordinal));
         Components.Forwarded.Should().BeEmpty();
     }
 
@@ -567,7 +566,7 @@ public sealed class BffAccessTests
         TestLog.Assert("the session deleted, the cookie cleared and the refresh token revoked");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         (await AdminBff.GetSessionAsync(Bff, secret)).Should().BeNull();
-        response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;"));
+        response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;", StringComparison.Ordinal));
         Identity.RevokedTokens.Should().Equal(AdminBff.SessionRefreshToken);
     }
 
@@ -584,7 +583,7 @@ public sealed class BffAccessTests
         TestLog.Assert("signed out here anyway: the session deleted, the cookie cleared");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         (await AdminBff.GetSessionAsync(_bffWithIdentityDown, secret)).Should().BeNull();
-        response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;"));
+        response.Headers.GetValues("Set-Cookie").Should().Contain(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=;", StringComparison.Ordinal));
     }
 
     // ── the milestones in the log ────────────────────────────────────────────────────────────────

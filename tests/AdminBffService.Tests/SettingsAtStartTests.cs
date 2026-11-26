@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Logging;
 using Platform.Shared.Testing;
 
 namespace TurnBasedGame.AdminBffService.Tests;

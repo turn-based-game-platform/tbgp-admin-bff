@@ -95,7 +95,8 @@ public static class AuthEndpoints
                 Path = "/"
             });
 
-        BffLog.SignedIn(loggerFactory.CreateLogger(typeof(AuthEndpoints)), session.UserId, session.SessionId);
+        var logger = loggerFactory.CreateLogger(typeof(AuthEndpoints));
+        BffLog.SignedIn(logger, session.UserId, session.SessionId);
 
         return Results.Redirect("/");
     }
@@ -138,7 +139,8 @@ public static class AuthEndpoints
         await sessionStore.DeleteAsync(storeKey, ct);
         if (session is not null)
         {
-            BffLog.SignedOut(loggerFactory.CreateLogger(typeof(AuthEndpoints)), session.SessionId);
+            var logger = loggerFactory.CreateLogger(typeof(AuthEndpoints));
+            BffLog.SignedOut(logger, session.SessionId);
             await tokenService.RevokeAsync(session, ct);
         }
 

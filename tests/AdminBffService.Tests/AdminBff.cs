@@ -112,7 +112,7 @@ public static class AdminBff
         var callback = await browser.GetAsync(authorized.Headers.Location);
 
         callback.StatusCode.Should().Be(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
-        return (browser, callback.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=")));
+        return (browser, callback.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=", StringComparison.Ordinal)));
     }
 
     /// <summary>Whether a <c>Set-Cookie</c> header marks its cookie <c>Secure</c>.</summary>

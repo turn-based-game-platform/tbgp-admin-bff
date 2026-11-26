@@ -4,6 +4,12 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
+  <!-- The platform's shared checks hold every project of this repository: analyzers as errors, the banned APIs, the
+       reference checks, the audit of vulnerable packages. -->
+  <ItemGroup>
+    <GlobalPackageReference Include="Platform.Shared.Build" Version="1.30.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Platform Shared -->
     <PackageVersion Include="Platform.Shared.Web" Version="1.30.0" />
