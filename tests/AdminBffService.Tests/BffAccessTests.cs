@@ -102,6 +102,14 @@ public sealed class BffAccessTests
     }
 
     [Test]
+    public void TheRoutesAnyoneMayCall_ShouldBeTheSignInFlowAndTheProbes()
+    {
+        var open = RouteAccess.Of(Bff.Services).Where(route => route.Anonymous).Select(route => route.Route);
+
+        open.Should().BeEquivalentTo("GET /login", "GET /signin-oidc", "POST /logout", "GET /health", "GET /ready", "GET /version");
+    }
+
+    [Test]
     public async Task Ready_ShouldCheckTheSessionStore()
     {
         using var client = AdminBff.Client(Bff);
