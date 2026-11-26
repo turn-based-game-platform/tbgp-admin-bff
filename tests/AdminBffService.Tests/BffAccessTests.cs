@@ -29,6 +29,9 @@ namespace TurnBasedGame.AdminBffService.Tests;
 [TestFixture]
 public sealed class BffAccessTests
 {
+    // The edge proxy every request comes from when the BFF sits behind it, as behind nginx.
+    private static readonly IPAddress EdgeProxyAddress = IPAddress.Parse("10.0.0.5");
+
     private WebApplicationFactory<Program> _bffWithIdentityDown = null!;
     private WebApplicationFactory<Program> _bffWithRedisDown = null!;
 
@@ -263,8 +266,8 @@ public sealed class BffAccessTests
         TestLog.Arrange("a BFF on an https address behind the edge proxy it trusts, which takes TLS off");
         await using var bff = AdminBff.Create(
                 TestEnvironment.Redis.GetConnectionString(), Identity.BaseAddress.AbsoluteUri,
-                ("ForwardedHeaders:KnownProxies:0", EdgeProxy.Address.ToString()))
-            .WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, EdgeProxy>()));
+                ("ForwardedHeaders:KnownProxies:0", EdgeProxyAddress.ToString()))
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddPlatformTestRemoteAddress(EdgeProxyAddress)));
         using var client = bff.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,
