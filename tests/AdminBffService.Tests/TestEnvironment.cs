@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Platform.Shared.Testing;
 using Testcontainers.Redis;
 
+// The fixtures share one Redis, one identity stand-in and one host: they run one at a time, whatever a fixture may declare.
+[assembly: LevelOfParallelism(1)]
+
 namespace TurnBasedGame.AdminBffService.Tests;
 
 /// <summary>
