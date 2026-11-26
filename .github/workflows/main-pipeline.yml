@@ -31,9 +31,10 @@ jobs:
         with:
           fetch-depth: 0   # the tags: is this version released already?
 
+      # The SDK global.json names: the runner image carries newer ones, which would build with other analyzers.
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
 
       - name: Version
         id: version
