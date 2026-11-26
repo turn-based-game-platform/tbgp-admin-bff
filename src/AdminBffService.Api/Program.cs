@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpenIddict.Client;
 using OpenIddict.Client.AspNetCore;
@@ -64,7 +65,9 @@ try
 
     // The keys protecting a sign-in's state, on the same Redis: shared by every instance, kept across restarts.
     builder.Services.AddKeyRingInRedis();
-    // Scoped: TokenService depends on the scoped OpenIddictClientService.
+    // The clock a session's token is judged by (a test registers its own); scoped TokenService: it depends on the
+    // scoped OpenIddictClientService.
+    builder.Services.TryAddSingleton(TimeProvider.System);
     builder.Services.AddScoped<ITokenService, TokenService>();
 
     // The BFF session is the default authentication scheme, and an admin session is required everywhere by

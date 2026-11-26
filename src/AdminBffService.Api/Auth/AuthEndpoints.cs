@@ -45,6 +45,7 @@ public static class AuthEndpoints
         HttpContext httpContext,
         ISessionStore sessionStore,
         IOptions<AdminBffOptions> settings,
+        TimeProvider clock,
         ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
@@ -76,7 +77,7 @@ public static class AuthEndpoints
             StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = accessToken,
             RefreshToken = refreshToken,
-            AccessTokenExpiresAtUtc = AccessTokenExpiry(tokens),
+            AccessTokenExpiresAtUtc = AccessTokenExpiry(tokens, clock.GetUtcNow()),
             UserId = userId
         };
 
@@ -103,13 +104,13 @@ public static class AuthEndpoints
     /// When the access token of the exchange expires, from the token response's <c>expires_in</c>. Not the
     /// ticket's <c>ExpiresUtc</c>: that is the expiry of OpenIddict's state token, 15 minutes from the challenge.
     /// </summary>
-    private static DateTimeOffset AccessTokenExpiry(List<AuthenticationToken> tokens)
+    private static DateTimeOffset AccessTokenExpiry(List<AuthenticationToken> tokens, DateTimeOffset now)
     {
         var expiry = tokens
             .FirstOrDefault(t => t.Name == OpenIddictClientAspNetCoreConstants.Tokens.BackchannelAccessTokenExpirationDate)?.Value;
 
         return expiry is null
-            ? DateTimeOffset.UtcNow.AddMinutes(5)
+            ? now.AddMinutes(5)
             : DateTimeOffset.Parse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
     }
 

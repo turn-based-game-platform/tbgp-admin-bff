@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   28.6 MB), past it a 413 as it is read; an email template's create or change takes 256 KB — the Identity Service's
   own limit of those routes, a template's HTML.
 
+### Changed
+
+- **The time is the BFF's clock** (`TimeProvider`): whether a session's access token is near its expiry, and the
+  expiry assumed when a token response names none, are read from the registered clock, not from the machine's directly.
+
 ### Dependencies
 
 - Bumped `Platform.Shared.*` to **1.30.0**, past 1.29.0 and 1.28.0 (the request body limit): the probes are logged at
