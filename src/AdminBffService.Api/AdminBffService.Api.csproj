@@ -9,16 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Platform.Shared.Web" />
-    <PackageReference Include="Platform.Shared.Security" />
+    <!-- The BFF's mechanics; it brings the platform's web layer and security, the reverse proxy and the identity
+         provider's client. -->
+    <PackageReference Include="Platform.Shared.Bff" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-    <PackageReference Include="Platform.Shared.Caching" />
-    <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" />
-    <PackageReference Include="Yarp.ReverseProxy" />
-    <PackageReference Include="OpenIddict.AspNetCore" />
-    <PackageReference Include="OpenIddict.Client.AspNetCore" />
-    <PackageReference Include="OpenIddict.Client.SystemNetHttp" />
-    <PackageReference Include="OpenIddict.Client.DataProtection" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Extensions.Hosting" />

@@ -21,12 +21,11 @@ Backend-for-Frontend for the Turn-Based Game Platform admin SPA. A thin YARP rev
 
 ## Architecture
 
-A BFF is a thin proxy — **single project**, no Domain/Application/Infrastructure layers. It stitches no domain data together: the admin SPA composes its screens from the ordinary routes.
+A BFF is a thin proxy — **single project**, no Domain/Application/Infrastructure layers. It stitches no domain data together: the admin SPA composes its screens from the ordinary routes. Its mechanics — the sign-in, the session and its admin policy, the token's refresh and propagation, CSRF, the sign-out, the key ring — are the platform's package `Platform.Shared.Bff`; what is here is this BFF's own.
 
 | Folder | Responsibility |
 |---|---|
-| `Auth/` | OpenIddict client flow, Redis session store, token refresh/revoke, login/logout endpoints |
-| `Proxy/` | YARP routes/clusters, the step obtaining the session's token, Bearer token propagation transform |
+| `Proxy/` | YARP routes and clusters of the services' admin endpoints and the hub |
 | `Systems/` | `/api/admin/systems`, the platform version and every component's version and readiness (parallel calls, each with a timeout) |
 
 ## Auth Flow
@@ -37,7 +36,7 @@ A BFF is a thin proxy — **single project**, no Domain/Application/Infrastructu
 4. Browser gets only the secret, in an `HttpOnly + SameSite=Strict` cookie, `Secure` when the BFF's public address is https
 5. Every route requires a session whose access token carries `platform.admin`: no session → 401, no scope → 403
 6. BFF attaches `Bearer` access token to downstream calls (YARP transform)
-7. Silent refresh: BFF uses refresh token when access token nears expiry
+7. Silent refresh: BFF uses refresh token when access token nears expiry — one refresh per session at a time; the expiry is the token response's `expires_in`, else the token's own `exp`, never assumed
 8. Logout: BFF deletes Redis session + calls `/connect/revoke` + clears cookie
 
 The state of a sign-in, between `/login` and `/signin-oidc`, is protected by ASP.NET Core Data Protection, whose key ring

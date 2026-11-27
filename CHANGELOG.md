@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The BFF's mechanics come from the platform's package** (`Platform.Shared.Bff`): the sign-in by Authorization Code +
+  PKCE with the admin scope, the session in Redis behind the cookie's secret, an admin session required everywhere (no
+  session 401, no admin scope 403), the silent refresh, the CSRF header, the sign-out with revocation, the key ring in
+  Redis and the platform's version. This BFF keeps what is its own — the routes it proxies, the systems overview, its
+  limits. Its names stay: the cookie `tbgp.admin.session`, the keys `admin-bff:session:…` and
+  `admin-bff:data-protection:keys`, so no admin is signed out by the change. Its tests hold what it adds; the package's
+  own tests hold its mechanics.
+- **The expiry of an access token is never assumed:** a token response without `expires_in` takes the token's own
+  `exp`, and with neither the sign-in or the refresh fails as the identity provider's fault (502
+  `General.UpstreamFailure`) — the BFF took five minutes.
+- **One refresh per session at a time:** the parallel calls of a page whose token is due wait for the one refresh the
+  first started; the lock that held them was kept per session for the process's whole life.
+
+### Dependencies
+
+- Bumped `Platform.Shared.*` to **1.31.0** and took `Platform.Shared.Bff` in place of the platform's web, security and
+  caching packages, YARP, the OpenIddict client and the Data Protection key ring's package, which it brings; dropped the
+  tests' `Microsoft.Extensions.TimeProvider.Testing`.
+
 ## [0.6.0] - 2026-11-27
 
 ### Security

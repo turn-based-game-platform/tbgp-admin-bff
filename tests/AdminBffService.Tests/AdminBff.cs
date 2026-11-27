@@ -6,14 +6,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Platform.Shared.Bff;
 using Platform.Shared.Testing;
-using TurnBasedGame.AdminBffService.Api.Auth;
+using TurnBasedGame.AdminBffService.Api;
 
 namespace TurnBasedGame.AdminBffService.Tests;
 
 /// <summary>
-/// The Admin BFF host over HTTP for the tests: building it against chosen dependencies, a client the admin SPA
-/// would be, seeding sessions as the sign-in flow would store them, and the platform problem body assertion.
+/// The Admin BFF host over HTTP for the tests: building it against chosen settings, a client the admin SPA would be,
+/// seeding sessions as the sign-in flow would store them, and the platform problem body assertion.
 /// </summary>
 public static class AdminBff
 {
@@ -61,8 +62,8 @@ public static class AdminBff
     }
 
     /// <summary>
-    /// A client of the BFF over HTTPS (the OpenIddict client refuses the sign-in flow over plain HTTP outside
-    /// Development), with the session cookie and the CSRF header the admin SPA would send.
+    /// A client of the BFF over HTTPS (the identity provider's client refuses the sign-in over plain HTTP on an https
+    /// address), with the session cookie and the CSRF header the admin SPA would send.
     /// </summary>
     public static HttpClient Client(WebApplicationFactory<Program> bff, string? secret = null, bool csrf = true)
     {
@@ -74,7 +75,7 @@ public static class AdminBff
 
         if (secret is not null)
         {
-            client.DefaultRequestHeaders.Add("Cookie", $"{AuthEndpoints.SessionCookieName}={secret}");
+            client.DefaultRequestHeaders.Add("Cookie", $"{AdminBffApplication.Definition.SessionCookieName}={secret}");
         }
 
         if (csrf)
@@ -84,40 +85,6 @@ public static class AdminBff
 
         return client;
     }
-
-    /// <summary>The whole sign-in flow, as a browser goes through it; the browser keeps its cookies.</summary>
-    public static async Task<(HttpClient Browser, string Secret)> SignInAsync(WebApplicationFactory<Program> bff)
-    {
-        var (browser, sessionCookie) = await SignInThroughAsync(bff, "https://localhost");
-        return (browser, sessionCookie.Split(';')[0].Split('=')[1]);
-    }
-
-    /// <summary>
-    /// The whole sign-in flow through <paramref name="bff"/>, the browser at <paramref name="baseAddress"/>; the browser
-    /// keeps its cookies. Returns the session cookie as the BFF set it, its attributes included.
-    /// </summary>
-    public static async Task<(HttpClient Browser, string SessionCookie)> SignInThroughAsync(
-        WebApplicationFactory<Program> bff, string baseAddress)
-    {
-        var browser = bff.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false,
-            BaseAddress = new Uri(baseAddress)
-        });
-        using var identityPage = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-
-        var login = await browser.GetAsync("/login");
-        login.StatusCode.Should().Be(HttpStatusCode.Redirect, await login.Content.ReadAsStringAsync());
-        var authorized = await identityPage.GetAsync(login.Headers.Location);
-        var callback = await browser.GetAsync(authorized.Headers.Location);
-
-        callback.StatusCode.Should().Be(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
-        return (browser, callback.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith($"{AuthEndpoints.SessionCookieName}=", StringComparison.Ordinal)));
-    }
-
-    /// <summary>Whether a <c>Set-Cookie</c> header marks its cookie <c>Secure</c>.</summary>
-    public static bool IsSecure(string setCookie) =>
-        setCookie.Split(';').Skip(1).Any(attribute => attribute.Trim().Equals("secure", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Stores a session as the sign-in flow would and returns the secret its cookie would hold.</summary>
     public static async Task<string> SeedSessionAsync(
@@ -137,12 +104,6 @@ public static class AdminBff
         using var scope = bff.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISessionStore>().SaveAsync(session);
         return secret;
-    }
-
-    public static async Task<BffSession?> GetSessionAsync(WebApplicationFactory<Program> bff, string secret)
-    {
-        using var scope = bff.Services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<ISessionStore>().GetAsync(SessionSecret.StoreKeyOf(secret));
     }
 
     public static async Task ShouldBeProblem(HttpResponseMessage response, HttpStatusCode status, string errorCode)
