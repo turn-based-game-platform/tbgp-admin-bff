@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +12,7 @@ namespace TurnBasedGame.AdminBffService.Tests;
 
 /// <summary>
 /// The Admin BFF host over HTTP for the tests: building it against chosen settings, a client the admin SPA would be,
-/// seeding sessions as the sign-in flow would store them, and the platform problem body assertion.
+/// seeding sessions as the sign-in flow would store them.
 /// </summary>
 public static class AdminBff
 {
@@ -104,15 +102,6 @@ public static class AdminBff
         using var scope = bff.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISessionStore>().SaveAsync(session);
         return secret;
-    }
-
-    public static async Task ShouldBeProblem(HttpResponseMessage response, HttpStatusCode status, string errorCode)
-    {
-        var body = await response.Content.ReadAsStringAsync();
-        response.StatusCode.Should().Be(status, body);
-        var problem = JsonDocument.Parse(body).RootElement;
-        problem.GetProperty("errorCode").GetString().Should().Be(errorCode, body);
-        problem.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty(body);
     }
 
     // The BFF reads the scopes from the token and never validates it, so the test token is unsigned.

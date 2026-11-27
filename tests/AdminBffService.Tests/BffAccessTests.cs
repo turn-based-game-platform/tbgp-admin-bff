@@ -43,7 +43,7 @@ public sealed class BffAccessTests
 
         var response = await client.GetAsync(path);
 
-        await AdminBff.ShouldBeProblem(response, HttpStatusCode.Unauthorized, "General.Unauthorized");
+        await response.ShouldBeProblemAsync(HttpStatusCode.Unauthorized, "General.Unauthorized");
         Components.Forwarded.Should().BeEmpty();
     }
 
@@ -56,7 +56,7 @@ public sealed class BffAccessTests
 
         var response = await client.GetAsync(path);
 
-        await AdminBff.ShouldBeProblem(response, HttpStatusCode.Forbidden, "General.Forbidden");
+        await response.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "General.Forbidden");
         Components.Forwarded.Should().BeEmpty();
     }
 
@@ -116,7 +116,7 @@ public sealed class BffAccessTests
 
         var response = await client.GetAsync(path);
 
-        await AdminBff.ShouldBeProblem(response, HttpStatusCode.NotFound, "General.NotFound");
+        await response.ShouldBeProblemAsync(HttpStatusCode.NotFound, "General.NotFound");
     }
 
     // ── every admin endpoint is reachable ────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ public sealed class BffAccessTests
         TestLog.Assert("two pass, the third is refused and told when to come back");
         first.StatusCode.Should().Be(HttpStatusCode.OK);
         second.StatusCode.Should().Be(HttpStatusCode.OK);
-        await AdminBff.ShouldBeProblem(third, HttpStatusCode.TooManyRequests, "General.TooManyRequests");
+        await third.ShouldBeProblemAsync(HttpStatusCode.TooManyRequests, "General.TooManyRequests");
         third.Headers.RetryAfter.Should().NotBeNull();
     }
 

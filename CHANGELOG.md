@@ -24,9 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Dependencies
 
-- Bumped `Platform.Shared.*` to **1.31.0** and took `Platform.Shared.Bff` in place of the platform's web, security and
+- Bumped `Platform.Shared.*` to **1.32.0** and took `Platform.Shared.Bff` in place of the platform's web, security and
   caching packages, YARP, the OpenIddict client and the Data Protection key ring's package, which it brings; dropped the
-  tests' `Microsoft.Extensions.TimeProvider.Testing`.
+  tests' `Microsoft.Extensions.TimeProvider.Testing`. The tests assert an error answer — its status, its error code and
+  its trace id — with the platform's helper (`ShouldBeProblemAsync`) in place of a copy of their own.
 
 ## [0.6.0] - 2026-11-27
 
