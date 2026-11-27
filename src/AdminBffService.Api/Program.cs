@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Options;
 using Platform.Shared.Bff;
+using Platform.Shared.Messaging;
 using Platform.Shared.Web;
 using Serilog;
 using TurnBasedGame.AdminBffService.Api;
 using TurnBasedGame.AdminBffService.Api.Proxy;
+using TurnBasedGame.AdminBffService.Api.Sessions;
 using TurnBasedGame.AdminBffService.Api.Systems;
 using Yarp.ReverseProxy.Configuration;
 
@@ -47,6 +49,11 @@ try
     // scopes of the session's token), the token refreshed in silence and attached to every proxied request, the key
     // ring in Redis, the platform's version. The routes it proxies are its own.
     builder.Services.AddPlatformBff(builder.Configuration, AdminBffApplication.Definition);
+
+    // The Identity Service's events that take an account's access away end every session it holds here at once. No
+    // database: ending a session twice changes nothing.
+    builder.Services.AddPlatformMassTransitConsumers(builder.Configuration, bus => bus.AddConsumer<AccountAccessEndedConsumer>());
+
     builder.Services.AddSingleton<IProxyConfigProvider>(services =>
     {
         var (routes, clusters) = ProxyConfig.Build(services.GetRequiredService<IOptions<AdminBffOptions>>().Value);

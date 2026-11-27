@@ -19,6 +19,7 @@ public sealed class SettingsTests
                 settings,
                 "Logging",
                 "AllowedHosts",
+                "Messaging",
                 "RateLimiting",
                 "Bff:ClientId",
                 "Bff:SessionSlidingExpiration",

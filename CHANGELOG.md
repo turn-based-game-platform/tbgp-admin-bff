@@ -13,9 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PKCE with the admin scope, the session in Redis behind the cookie's secret, an admin session required everywhere (no
   session 401, no admin scope 403), the silent refresh, the CSRF header, the sign-out with revocation, the key ring in
   Redis and the platform's version. This BFF keeps what is its own — the routes it proxies, the systems overview, its
-  limits. Its names stay: the cookie `tbgp.admin.session`, the keys `admin-bff:session:…` and
-  `admin-bff:data-protection:keys`, so no admin is signed out by the change. Its tests hold what it adds; the package's
-  own tests hold its mechanics.
+  limits. The cookie `tbgp.admin.session` and the key ring `admin-bff:data-protection:keys` keep their names; the
+  sessions' keys change in this release (see the sign-out below: everyone signs in again once). Its tests hold what it
+  adds; the package's own tests hold its mechanics.
 - **The expiry of an access token is never assumed:** a token response without `expires_in` takes the token's own
   `exp`, and with neither the sign-in or the refresh fails as the identity provider's fault (502
   `General.UpstreamFailure`) — the BFF took five minutes.
@@ -26,13 +26,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Deactivation is one of those actions, `POST /api/admin/accounts/{id}/deactivate`, so the route of its own, onto the
   player's `/players/{id}/deactivate`, is gone too. A registry row carries one id, the account's, a nickname and an
   optional display name.
+- **An account's access taken away ends its sessions at once:** a ban, a closed account or the admin's rights taken —
+  the Identity Service's events — ends every session the account holds here, so its next request is a 401, not only
+  its next token refresh (the bus, `RabbitMQ:Host`; no database: ending a session twice changes nothing).
+- **Sign-out ends the sign-in at the Identity Service too:** `/logout` sends the browser to the Identity Service's end
+  of the sign-in and back to `/signout-callback-oidc` (`Bff:PostLogoutRedirectUri`), so signing in again in the same
+  browser asks for the password; a sign-in the Identity Service refuses leads to `/?signInError=…` instead of a bare
+  error page. The sessions' keys are new — everyone signs in again once.
 
 ### Dependencies
 
-- Bumped `Platform.Shared.*` to **1.32.0** and took `Platform.Shared.Bff` in place of the platform's web, security and
-  caching packages, YARP, the OpenIddict client and the Data Protection key ring's package, which it brings; dropped the
-  tests' `Microsoft.Extensions.TimeProvider.Testing`. The tests assert an error answer — its status, its error code and
-  its trace id — with the platform's helper (`ShouldBeProblemAsync`) in place of a copy of their own.
+- Bumped `Platform.Shared.*` to **1.33.0**, past 1.32.0, and took `Platform.Shared.Bff` in place of the platform's web,
+  security and caching packages, YARP, the OpenIddict client and the Data Protection key ring's package, which it
+  brings; took `Platform.Shared.Messaging` and `TurnBasedGame.Contracts` **1.2.0** — the Identity Service's events;
+  dropped the tests' `Microsoft.Extensions.TimeProvider.Testing`. The tests assert an error answer — its status, its
+  error code and its trace id — with the platform's helper (`ShouldBeProblemAsync`) in place of a copy of their own.
 
 ## [0.6.0] - 2026-11-27
 

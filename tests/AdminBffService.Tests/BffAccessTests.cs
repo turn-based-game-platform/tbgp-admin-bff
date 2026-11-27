@@ -77,13 +77,14 @@ public sealed class BffAccessTests
     {
         var open = RouteAccess.Of(Bff.Services).Where(route => route.Anonymous).Select(route => route.Route);
 
-        open.Should().BeEquivalentTo("GET /login", "GET /signin-oidc", "POST /logout", "GET /health", "GET /ready", "GET /version");
+        open.Should().BeEquivalentTo(
+            "GET /login", "GET /signin-oidc", "POST /logout", "GET /signout-callback-oidc", "GET /health", "GET /ready", "GET /version");
     }
 
     // ── the names a deployment already holds ─────────────────────────────────────────────────────
 
-    // A deployment's Redis holds the sessions and the key ring under these names, and its admins' browsers the cookie:
-    // they stay, so no admin is signed out by a release.
+    // The cookie and the key ring keep the names a deployment holds — its admins' browsers the one, its Redis the other.
+    // The sessions' keys are the package's (…:sessions:…).
     [Test]
     public async Task TheSessionsTheKeyRingAndTheCookie_ShouldKeepTheNamesADeploymentHolds()
     {
@@ -102,7 +103,7 @@ public sealed class BffAccessTests
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         AdminBffApplication.Definition.SessionCookieName.Should().Be("tbgp.admin.session");
         var redis = Bff.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
-        (await redis.KeyExistsAsync($"admin-bff:session:{SessionSecret.StoreKeyOf(secret)}")).Should().BeTrue();
+        (await redis.KeyExistsAsync($"admin-bff:sessions:{SessionSecret.StoreKeyOf(secret)}")).Should().BeTrue();
         (await redis.ListRangeAsync("admin-bff:data-protection:keys")).Should().NotBeEmpty();
     }
 

@@ -1,5 +1,7 @@
+using MassTransit;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -7,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Platform.Shared.Bff;
 using Platform.Shared.Testing;
 using TurnBasedGame.AdminBffService.Api;
+using TurnBasedGame.AdminBffService.Api.Sessions;
 
 namespace TurnBasedGame.AdminBffService.Tests;
 
@@ -48,6 +51,8 @@ public static class AdminBff
             builder.UseSetting("Bff:NotificationUrl", components.UrlOf("notification"));
             builder.UseSetting("Bff:UserBffUrl", components.UrlOf("user-bff"));
             builder.UseSetting("Bff:RedirectUri", "https://localhost/signin-oidc");
+            builder.UseSetting("Bff:PostLogoutRedirectUri", "https://localhost/signout-callback-oidc");
+            builder.UseSetting("RabbitMQ:Host", TestBroker.UnreachableHost);
             builder.UseSetting("Platform:Version", PlatformVersion);
             foreach (var (key, value) in settings)
             {
@@ -56,6 +61,12 @@ public static class AdminBff
 
             builder.ConfigureLogging(logging => logging.AddPlatformTestLogging());
             builder.ConfigureServices(services => services.AddLogging(logging => logging.AddFakeLogging()));
+
+            // No broker runs in the tests: the bus is in memory, so it is as healthy as a deployment's and a test can
+            // publish the events the BFF consumes. The host's start waits for it, so the first request finds it ready.
+            builder.ConfigureTestServices(services => services
+                .AddMassTransitTestHarness(bus => bus.AddConsumer<AccountAccessEndedConsumer>())
+                .Configure<MassTransitHostOptions>(options => options.WaitUntilStarted = true));
         });
     }
 

@@ -25,6 +25,8 @@ public sealed class SettingsAtStartTests
         ("Bff:Authority", "http://identity.localhost"),
         ("Bff:ClientSecret", "a-test-secret"),
         ("Bff:RedirectUri", "https://localhost/signin-oidc"),
+        ("Bff:PostLogoutRedirectUri", "https://localhost/signout-callback-oidc"),
+        ("RabbitMQ:Host", TestBroker.UnreachableHost),
         ("Platform:Version", "9.9.9")
     ];
 
@@ -43,6 +45,8 @@ public sealed class SettingsAtStartTests
     [TestCase("Bff:GameUrl", "ftp://game", "Bff:GameUrl")]
     [TestCase("Bff:NotificationUrl", "", "Bff:NotificationUrl")]
     [TestCase("Bff:UserBffUrl", "", "Bff:UserBffUrl")]
+    [TestCase("Bff:PostLogoutRedirectUri", "", "Bff:PostLogoutRedirectUri must be an absolute http(s) address")]
+    [TestCase("RabbitMQ:Host", "", "RabbitMQ:Host is required")]
     [TestCase("RateLimiting:ReadPermitLimit", "0", "RateLimiting:ReadPermitLimit")]
     [TestCase("ForwardedHeaders:KnownProxies:0", "not-an-address", "ForwardedHeaders:KnownProxies")]
     public void AnInvalidSetting_ShouldStopTheStart_NamingItsKey(string key, string value, string named)

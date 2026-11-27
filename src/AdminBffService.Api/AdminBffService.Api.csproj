@@ -12,6 +12,8 @@
     <!-- The BFF's mechanics; it brings the platform's web layer and security, the reverse proxy and the identity
          provider's client. -->
     <PackageReference Include="Platform.Shared.Bff" />
+    <PackageReference Include="Platform.Shared.Messaging" />
+    <PackageReference Include="TurnBasedGame.Contracts" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="Serilog" />
