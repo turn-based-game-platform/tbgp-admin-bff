@@ -2,7 +2,7 @@ namespace TurnBasedGame.AdminBffService.Api.Auth;
 
 /// <summary>
 /// Server-side BFF session stored in Redis. The browser only ever holds a random secret in an HttpOnly cookie
-/// (<see cref="SessionSecret"/>); the OAuth tokens never leave the BFF (blueprint §12.1-12.2).
+/// (<see cref="SessionSecret"/>); the OAuth tokens never leave the BFF.
 /// </summary>
 public sealed record BffSession
 {

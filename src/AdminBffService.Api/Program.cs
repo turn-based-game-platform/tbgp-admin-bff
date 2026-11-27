@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using OpenIddict.Client;
 using OpenIddict.Client.AspNetCore;
@@ -12,7 +13,6 @@ using TurnBasedGame.AdminBffService.Api.Auth;
 using TurnBasedGame.AdminBffService.Api.Proxy;
 using TurnBasedGame.AdminBffService.Api.Systems;
 using Yarp.ReverseProxy.Configuration;
-using Yarp.ReverseProxy.Transforms;
 
 // A container's health check runs this program with --healthcheck: it asks the running process's /ready and exits
 // before anything below starts.
@@ -64,7 +64,9 @@ try
 
     // The keys protecting a sign-in's state, on the same Redis: shared by every instance, kept across restarts.
     builder.Services.AddKeyRingInRedis();
-    // Scoped: TokenService depends on the scoped OpenIddictClientService.
+    // The clock a session's token is judged by (a test registers its own); scoped TokenService: it depends on the
+    // scoped OpenIddictClientService.
+    builder.Services.TryAddSingleton(TimeProvider.System);
     builder.Services.AddScoped<ITokenService, TokenService>();
 
     // The BFF session is the default authentication scheme, and an admin session is required everywhere by

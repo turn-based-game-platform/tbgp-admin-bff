@@ -21,7 +21,7 @@ Backend-for-Frontend for the Turn-Based Game Platform admin SPA. A thin YARP rev
 
 ## Architecture
 
-A BFF is a thin proxy — **single project**, no Domain/Application/Infrastructure layers (blueprint §21). It stitches no domain data together: the admin SPA composes its screens from the ordinary routes.
+A BFF is a thin proxy — **single project**, no Domain/Application/Infrastructure layers. It stitches no domain data together: the admin SPA composes its screens from the ordinary routes.
 
 | Folder | Responsibility |
 |---|---|
@@ -29,7 +29,7 @@ A BFF is a thin proxy — **single project**, no Domain/Application/Infrastructu
 | `Proxy/` | YARP routes/clusters, the step obtaining the session's token, Bearer token propagation transform |
 | `Systems/` | `/api/admin/systems`, the platform version and every component's version and readiness (parallel calls, each with a timeout) |
 
-## Auth Flow (blueprint §12.1-12.2)
+## Auth Flow
 
 1. Browser → `/login` → OpenIddict challenge → Identity Service `/connect/authorize` (PKCE)
 2. Identity issues code → BFF exchanges at `/connect/token` → access + refresh token
@@ -65,7 +65,7 @@ start, naming the key.
 | `Serilog:WriteTo:Seq:Name`, `Serilog:WriteTo:Seq:Args:serverUrl` | The Seq sink (`Seq`) and its address — required in Production |
 | `ForwardedHeaders:KnownNetworks`, `ForwardedHeaders:KnownProxies` | The edge proxies whose `X-Forwarded-*` headers are trusted — behind a proxy that takes TLS off, needed for an https `Bff:RedirectUri` (otherwise every sign-in fails) |
 
-## Routes (spec §6.3)
+## Routes
 
 | Route | Proxied To |
 |---|---|
@@ -77,6 +77,9 @@ start, naming the key.
 | `/api/admin/systems` | First-party: the platform version + version and readiness of every deployable component |
 
 `/login`, `/signin-oidc`, `/logout` and the process's own `/health`, `/ready`, `/version` are anonymous. Every `/api` request carries `X-CSRF: 1`.
+
+A request's body is at most 64 KB, past it a 413; an email template's create or change takes 256 KB — what the
+Identity Service takes there, a template's HTML.
 
 ## Build & Test
 

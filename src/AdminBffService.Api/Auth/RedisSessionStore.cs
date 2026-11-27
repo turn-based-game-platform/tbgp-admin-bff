@@ -6,7 +6,7 @@ namespace TurnBasedGame.AdminBffService.Api.Auth;
 
 /// <summary>
 /// Redis-backed session store using <see cref="IDistributedCache"/>. Sessions use
-/// sliding expiration (blueprint §12.2): each read/write refreshes the TTL, so an
+/// sliding expiration: each read/write refreshes the TTL, so an
 /// idle user is logged out after the configured duration. Sessions are serialized with the platform JSON
 /// policy (the injected <see cref="JsonSerializerOptions"/> from <c>AddPlatformJson</c>).
 /// </summary>

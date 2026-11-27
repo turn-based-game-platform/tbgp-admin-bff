@@ -1,0 +1,3 @@
+# gitleaks: its own rules; this repository has no exception. A real secret never enters it.
+[extend]
+useDefault = true

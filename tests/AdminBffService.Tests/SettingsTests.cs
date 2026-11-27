@@ -24,6 +24,6 @@ public sealed class SettingsTests
                 "Bff:SessionSlidingExpiration",
                 "Bff:RefreshWindow",
                 "Serilog:WriteTo:Console")
-            .Should().BeEmpty();
+            .ShouldBeNone();
     }
 }

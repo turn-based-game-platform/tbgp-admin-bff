@@ -14,6 +14,7 @@ public sealed class TokenService(
     OpenIddictClientService clientService,
     ISessionStore sessionStore,
     IOptions<AdminBffOptions> options,
+    TimeProvider clock,
     ILogger<TokenService> logger) : ITokenService
 {
     private const string IdentityDependency = "identity";
@@ -85,7 +86,7 @@ public sealed class TokenService(
     }
 
     private bool IsFresh(BffSession session)
-        => session.AccessTokenExpiresAtUtc > DateTimeOffset.UtcNow.Add(options.Value.RefreshWindow);
+        => session.AccessTokenExpiresAtUtc > clock.GetUtcNow().Add(options.Value.RefreshWindow);
 
     /// <summary>
     /// Refreshes the access token with the stored refresh token. Returns the new session snapshot, or null when
@@ -106,7 +107,7 @@ public sealed class TokenService(
             {
                 AccessToken = result.AccessToken,
                 RefreshToken = result.RefreshToken ?? session.RefreshToken,
-                AccessTokenExpiresAtUtc = result.AccessTokenExpirationDate ?? DateTimeOffset.UtcNow.AddMinutes(5)
+                AccessTokenExpiresAtUtc = result.AccessTokenExpirationDate ?? clock.GetUtcNow().AddMinutes(5)
             };
         }
         catch (OpenIddictExceptions.ProtocolException ex) when (ex.Error == OpenIddictConstants.Errors.InvalidGrant)
