@@ -68,8 +68,7 @@ start, naming the key.
 
 | Route | Proxied To |
 |---|---|
-| `/api/admin/players/**`, `/api/admin/email-templates/**` | Identity Service admin endpoints |
-| `POST /api/admin/players/{id}/deactivate` | Identity Service `/players/{id}/deactivate` |
+| `/api/admin/accounts/**`, `/api/admin/email-templates/**` | Identity Service admin endpoints — the accounts' registry and every action on an account (ban, deactivation, the admin role), the email templates |
 | `/api/admin/conversations/**` | Chat Service admin endpoints |
 | `/api/admin/sessions/**` | Game Service admin endpoints |
 | `/hubs/notifications/**` | Notification Service (SignalR, negotiation included, `admin:monitoring`) |

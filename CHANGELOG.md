@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `General.UpstreamFailure`) — the BFF took five minutes.
 - **One refresh per session at a time:** the parallel calls of a page whose token is due wait for the one refresh the
   first started; the lock that held them was kept per session for the process's whole life.
+- **The accounts' routes in place of the players':** `/api/admin/accounts/**` reaches the Identity Service's
+  `/admin/accounts/**` — the registry and every admin and owner action on an account; `/api/admin/players/**` is gone.
+  Deactivation is one of those actions, `POST /api/admin/accounts/{id}/deactivate`, so the route of its own, onto the
+  player's `/players/{id}/deactivate`, is gone too. A registry row carries one id, the account's, a nickname and an
+  optional display name.
 
 ### Dependencies
 

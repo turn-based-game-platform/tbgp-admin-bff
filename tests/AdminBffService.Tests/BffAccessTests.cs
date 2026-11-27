@@ -33,7 +33,7 @@ public sealed class BffAccessTests
 
     // ── an admin session is required by default ──────────────────────────────────────────────────
 
-    [TestCase("/api/admin/players")]
+    [TestCase("/api/admin/accounts")]
     [TestCase("/api/admin/systems")]
     [TestCase("/api/no-such-route")]
     [TestCase("/hubs/notifications/negotiate")]
@@ -47,7 +47,7 @@ public sealed class BffAccessTests
         Components.Forwarded.Should().BeEmpty();
     }
 
-    [TestCase("/api/admin/players")]
+    [TestCase("/api/admin/accounts")]
     [TestCase("/api/admin/systems")]
     [TestCase("/hubs/notifications/negotiate")]
     public async Task Player_ShouldBe403_AndNotReachTheService(string path)
@@ -96,7 +96,7 @@ public sealed class BffAccessTests
 
         TestLog.Act("the browser calls the API with the session's cookie");
         using var browser = AdminBff.Client(Bff, secret);
-        var response = await browser.GetAsync("/api/admin/players");
+        var response = await browser.GetAsync("/api/admin/accounts");
 
         TestLog.Assert("the cookie tbgp.admin.session opens it; the session and the key ring are under admin-bff in Redis");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
@@ -110,6 +110,7 @@ public sealed class BffAccessTests
 
     [TestCase("/api/admin/dashboard")]
     [TestCase("/api/admin/version")]
+    [TestCase("/api/admin/players")]
     public async Task RemovedEndpoint_ShouldBe404(string path)
     {
         using var client = AdminBff.Client(Bff, await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken));
@@ -122,13 +123,13 @@ public sealed class BffAccessTests
     // ── every admin endpoint is reachable ────────────────────────────────────────────────────────
 
     // Every admin endpoint of the services, as the admin SPA calls it: a route left out here answers 404.
-    [TestCase("GET", "/api/admin/players", "identity", "/admin/players")]
-    [TestCase("POST", "/api/admin/players/42/ban", "identity", "/admin/players/42/ban")]
-    [TestCase("POST", "/api/admin/players/42/unban", "identity", "/admin/players/42/unban")]
-    [TestCase("POST", "/api/admin/players/42/reactivate", "identity", "/admin/players/42/reactivate")]
-    [TestCase("POST", "/api/admin/players/42/deactivate", "identity", "/players/42/deactivate")]
-    [TestCase("POST", "/api/admin/players/42/grant-admin", "identity", "/admin/players/42/grant-admin")]
-    [TestCase("POST", "/api/admin/players/42/revoke-admin", "identity", "/admin/players/42/revoke-admin")]
+    [TestCase("GET", "/api/admin/accounts", "identity", "/admin/accounts")]
+    [TestCase("POST", "/api/admin/accounts/42/ban", "identity", "/admin/accounts/42/ban")]
+    [TestCase("POST", "/api/admin/accounts/42/unban", "identity", "/admin/accounts/42/unban")]
+    [TestCase("POST", "/api/admin/accounts/42/deactivate", "identity", "/admin/accounts/42/deactivate")]
+    [TestCase("POST", "/api/admin/accounts/42/reactivate", "identity", "/admin/accounts/42/reactivate")]
+    [TestCase("POST", "/api/admin/accounts/42/grant-admin", "identity", "/admin/accounts/42/grant-admin")]
+    [TestCase("POST", "/api/admin/accounts/42/revoke-admin", "identity", "/admin/accounts/42/revoke-admin")]
     [TestCase("GET", "/api/admin/email-templates", "identity", "/admin/email-templates")]
     [TestCase("PATCH", "/api/admin/email-templates/7", "identity", "/admin/email-templates/7")]
     [TestCase("POST", "/api/admin/email-templates/7/publish", "identity", "/admin/email-templates/7/publish")]
@@ -176,9 +177,9 @@ public sealed class BffAccessTests
         using var client = AdminBff.Client(bff, await AdminBff.SeedSessionAsync(bff, AdminBff.AdminAccessToken));
 
         TestLog.Act("the admin reads three times");
-        var first = await client.GetAsync("/api/admin/players");
-        var second = await client.GetAsync("/api/admin/players");
-        var third = await client.GetAsync("/api/admin/players");
+        var first = await client.GetAsync("/api/admin/accounts");
+        var second = await client.GetAsync("/api/admin/accounts");
+        var third = await client.GetAsync("/api/admin/accounts");
 
         TestLog.Assert("two pass, the third is refused and told when to come back");
         first.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -198,13 +199,13 @@ public sealed class BffAccessTests
         using var client = AdminBff.Client(Bff, await AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken));
         var text = $"searched-{Guid.CreateVersion7():N}";
 
-        TestLog.Act("the admin searches the registry of players by a text");
-        var response = await client.GetAsync($"/api/admin/players?q={text}");
+        TestLog.Act("the admin searches the registry of accounts by a text");
+        var response = await client.GetAsync($"/api/admin/accounts?q={text}");
 
         TestLog.Assert("the search reached the Identity Service with its text; no line of the log carries it");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         Components.Forwarded.Should().Equal(new ForwardedRequest(
-            "identity", "GET", $"/admin/players?q={text}", $"Bearer {AdminBff.AdminAccessToken}"));
+            "identity", "GET", $"/admin/accounts?q={text}", $"Bearer {AdminBff.AdminAccessToken}"));
         var carrying = Bff.Services.GetFakeLogCollector().GetSnapshot()
             .Where(record => Carries(record, text))
             .Select(record => $"{record.Category}: {record.Message}");

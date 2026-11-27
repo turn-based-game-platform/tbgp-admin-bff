@@ -69,8 +69,7 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 | `POST` | `/logout` | Delete session + revoke + clear cookie |
 | `GET` | `/api/admin/systems` | The systems overview: the platform version + every component's `/version` and `/ready` (4 services + user-bff over HTTP, this BFF in-process), `degraded` flag |
 | `GET` | `/version`, `/health`, `/ready` | This BFF's own build version + probes (the image's `HEALTHCHECK` runs the BFF with `--healthcheck`, which asks its `/ready` — `ReadinessProbe`, the first statement of `Program.cs`) |
-| `*` | `/api/admin/players/**`, `/api/admin/email-templates/**` | YARP proxy → Identity `/admin/**` |
-| `POST` | `/api/admin/players/{id}/deactivate` | YARP proxy → Identity `/players/{id}/deactivate` (one endpoint with the player's own) |
+| `*` | `/api/admin/accounts/**`, `/api/admin/email-templates/**` | YARP proxy → Identity `/admin/**` (the accounts' registry and every admin and owner action on an account, deactivation included; the email templates — the owner's) |
 | `*` | `/api/admin/conversations/**` | YARP proxy → Chat `/admin/**` |
 | `*` | `/api/admin/sessions/**` | YARP proxy → Game `/admin/**` |
 | `*` | `/hubs/notifications/**` | YARP proxy → Notification hub (`admin:monitoring`) |
