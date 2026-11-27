@@ -3,7 +3,7 @@ using Platform.Shared.Web;
 namespace TurnBasedGame.AdminBffService.Api.Systems;
 
 /// <summary>
-/// The systems overview (spec §6.3): the platform release version (the product bundle — not any single
+/// The systems overview: the platform release version (the product bundle — not any single
 /// component's version) and every deployable component's own version and readiness. <see cref="Degraded"/> is
 /// set when any component is not <see cref="ComponentHealth.Ready"/>.
 /// </summary>

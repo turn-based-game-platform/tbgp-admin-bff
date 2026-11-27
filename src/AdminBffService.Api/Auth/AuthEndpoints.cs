@@ -45,6 +45,7 @@ public static class AuthEndpoints
         HttpContext httpContext,
         ISessionStore sessionStore,
         IOptions<AdminBffOptions> settings,
+        TimeProvider clock,
         ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
@@ -76,7 +77,7 @@ public static class AuthEndpoints
             StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = accessToken,
             RefreshToken = refreshToken,
-            AccessTokenExpiresAtUtc = AccessTokenExpiry(tokens),
+            AccessTokenExpiresAtUtc = AccessTokenExpiry(tokens, clock.GetUtcNow()),
             UserId = userId
         };
 
@@ -94,7 +95,8 @@ public static class AuthEndpoints
                 Path = "/"
             });
 
-        BffLog.SignedIn(loggerFactory.CreateLogger(typeof(AuthEndpoints)), session.UserId, session.SessionId);
+        var logger = loggerFactory.CreateLogger(typeof(AuthEndpoints));
+        BffLog.SignedIn(logger, session.UserId, session.SessionId);
 
         return Results.Redirect("/");
     }
@@ -103,19 +105,19 @@ public static class AuthEndpoints
     /// When the access token of the exchange expires, from the token response's <c>expires_in</c>. Not the
     /// ticket's <c>ExpiresUtc</c>: that is the expiry of OpenIddict's state token, 15 minutes from the challenge.
     /// </summary>
-    private static DateTimeOffset AccessTokenExpiry(List<AuthenticationToken> tokens)
+    private static DateTimeOffset AccessTokenExpiry(List<AuthenticationToken> tokens, DateTimeOffset now)
     {
         var expiry = tokens
             .FirstOrDefault(t => t.Name == OpenIddictClientAspNetCoreConstants.Tokens.BackchannelAccessTokenExpirationDate)?.Value;
 
         return expiry is null
-            ? DateTimeOffset.UtcNow.AddMinutes(5)
+            ? now.AddMinutes(5)
             : DateTimeOffset.Parse(expiry, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
     }
 
     /// <summary>
     /// Logout: delete the Redis session and clear the session cookie, then revoke the refresh token at the
-    /// Identity Service (blueprint §12.2). The session goes first, so the admin is signed out here even when the
+    /// Identity Service. The session goes first, so the admin is signed out here even when the
     /// Identity Service cannot be reached; the revocation is best effort.
     /// </summary>
     private static async Task<IResult> Logout(
@@ -137,7 +139,8 @@ public static class AuthEndpoints
         await sessionStore.DeleteAsync(storeKey, ct);
         if (session is not null)
         {
-            BffLog.SignedOut(loggerFactory.CreateLogger(typeof(AuthEndpoints)), session.SessionId);
+            var logger = loggerFactory.CreateLogger(typeof(AuthEndpoints));
+            BffLog.SignedOut(logger, session.SessionId);
             await tokenService.RevokeAsync(session, ct);
         }
 

@@ -4,11 +4,12 @@
 # only - it never lands in a layer or in the image history:
 #   docker build --secret id=nuget_token,env=NUGET_TOKEN --build-arg SOURCE_REVISION=<commit> -t admin-bff .
 
+# The SDK is the one global.json names: copied in with the build's settings, it refuses another.
 FROM mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:f685dd6b5a970778b53cead9a11cf54206c4b4fc3c97e4424a59b8bff9aa43d7 AS build
 WORKDIR /src
 
 # Restore from the project file alone: the layer is reused while no dependency changes.
-COPY nuget.config Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY global.json nuget.config Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/AdminBffService.Api/AdminBffService.Api.csproj src/AdminBffService.Api/
 RUN --mount=type=secret,id=nuget_token,env=NUGET_TOKEN \
     NuGetPackageSourceCredentials_github="Username=docker;Password=$NUGET_TOKEN" \
