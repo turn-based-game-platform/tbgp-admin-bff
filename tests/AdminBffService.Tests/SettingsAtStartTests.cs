@@ -5,8 +5,9 @@ using Platform.Shared.Testing;
 namespace TurnBasedGame.AdminBffService.Tests;
 
 /// <summary>
-/// A BFF with a missing or invalid setting does not start, and the error names the key: its own sections and the ones
-/// the platform reads for it. Each case starts from a whole, valid environment and breaks one key of it.
+/// A BFF with a missing or invalid setting does not start, and the error names the key: the addresses it proxies to and
+/// the sections it registers itself. Each case starts from a whole, valid environment and breaks one key of it; the
+/// sign-in's, the session's and the release's keys are the BFF package's, which its own tests hold.
 /// </summary>
 [TestFixture]
 public sealed class SettingsAtStartTests
@@ -24,6 +25,8 @@ public sealed class SettingsAtStartTests
         ("Bff:Authority", "http://identity.localhost"),
         ("Bff:ClientSecret", "a-test-secret"),
         ("Bff:RedirectUri", "https://localhost/signin-oidc"),
+        ("Bff:PostLogoutRedirectUri", "https://localhost/signout-callback-oidc"),
+        ("RabbitMQ:Host", TestBroker.UnreachableHost),
         ("Platform:Version", "9.9.9")
     ];
 
@@ -42,16 +45,8 @@ public sealed class SettingsAtStartTests
     [TestCase("Bff:GameUrl", "ftp://game", "Bff:GameUrl")]
     [TestCase("Bff:NotificationUrl", "", "Bff:NotificationUrl")]
     [TestCase("Bff:UserBffUrl", "", "Bff:UserBffUrl")]
-    [TestCase("Bff:Authority", "", "Bff:Authority")]
-    [TestCase("Bff:Authority", "http://identity.example", "Bff:Authority must be an https address")]
-    [TestCase("Bff:RedirectUri", "", "Bff:RedirectUri")]
-    [TestCase("Bff:RedirectUri", "http://bff.example/signin-oidc", "Bff:RedirectUri must be an https address")]
-    [TestCase("Bff:ClientId", "", "Bff:ClientId")]
-    [TestCase("Bff:ClientSecret", "", "Bff:ClientSecret")]
-    [TestCase("Bff:SessionSlidingExpiration", "00:00:00", "Bff:SessionSlidingExpiration")]
-    [TestCase("Bff:RefreshWindow", "-00:00:01", "Bff:RefreshWindow")]
-    [TestCase("Platform:Version", "", "Platform:Version")]
-    [TestCase("ConnectionStrings:redis", "", "ConnectionStrings:redis")]
+    [TestCase("Bff:PostLogoutRedirectUri", "", "Bff:PostLogoutRedirectUri must be an absolute http(s) address")]
+    [TestCase("RabbitMQ:Host", "", "RabbitMQ:Host is required")]
     [TestCase("RateLimiting:ReadPermitLimit", "0", "RateLimiting:ReadPermitLimit")]
     [TestCase("ForwardedHeaders:KnownProxies:0", "not-an-address", "ForwardedHeaders:KnownProxies")]
     public void AnInvalidSetting_ShouldStopTheStart_NamingItsKey(string key, string value, string named)

@@ -18,11 +18,7 @@ public sealed class RequestBodyLimitTests
         ChatUrl = "http://chat",
         GameUrl = "http://game",
         NotificationUrl = "http://notification",
-        UserBffUrl = "http://user-bff",
-        Authority = "http://identity",
-        ClientId = "admin-bff",
-        ClientSecret = "secret",
-        RedirectUri = "http://admin.localhost/signin-oidc"
+        UserBffUrl = "http://user-bff"
     }).Routes;
 
     [Test]
