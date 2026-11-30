@@ -16,7 +16,7 @@
     <!-- The bus: the Identity Service's events that end an account's sessions -->
     <PackageVersion Include="Platform.Shared.Messaging" Version="1.33.1" />
     <!-- The product's integration events -->
-    <PackageVersion Include="TurnBasedGame.Contracts" Version="1.2.0" />
+    <PackageVersion Include="TurnBasedGame.Contracts" Version="1.3.0" />
 
     <!-- ASP.NET Core -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
