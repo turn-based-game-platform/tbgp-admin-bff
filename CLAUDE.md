@@ -8,13 +8,15 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 
 ## Technology Stack
 - **Runtime:** .NET 10, C# 14
-- **Proxy:** YARP 2.3 (routes/clusters in code, Bearer token propagation transform)
-- **Auth:** OpenIddict client 7.7.2 (Authorization Code + PKCE) against the Identity Service
-- **Sessions:** Redis via `IDistributedCache` (sliding expiration, server-side token storage), serialized with the platform JSON policy (`AddPlatformJson`)
+- **The BFF's mechanics:** `Platform.Shared.Bff` — the sign-in (OpenIddict client 7.7.2, Authorization Code + PKCE,
+  the admin scope) against the Identity Service, the session in Redis (sliding expiration, server-side token storage,
+  the platform JSON policy), an admin session required everywhere, the silent refresh, the CSRF header, the sign-out,
+  the key ring, the release version; it brings YARP 2.3
+- **Proxy:** YARP — this BFF's routes and clusters in code (`Proxy/ProxyConfig.cs`)
 - **Rate limiting:** `AddPlatformRateLimiting` (Platform.Shared.Web) — fixed windows on `/api`, writes and reads each with a limit of their own, the `RateLimiting` section
 - **Logging:** Serilog (console + Seq)
-- **Access:** `Platform.Shared.Security` — the fallback policy and the admin requirement (`PlatformAdminRequirement`) on the session's scopes
-- **Testing:** NUnit 4, FluentAssertions 7, Testcontainers (Redis — the platform's `TestImages`), `Platform.Shared.Testing` (`FakeIdentityServer`, the OIDC authority; `RouteAccess`, `AddPlatformTestRemoteAddress`, `ShouldBeNone`), `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`, for the milestone lines), `Microsoft.Extensions.TimeProvider.Testing` (`FakeTimeProvider`)
+- **Access:** the package's session policy with `Platform.Shared.Security`'s admin requirement (`PlatformAdminRequirement`) on the session's scopes
+- **Testing:** NUnit 4, FluentAssertions 7, Testcontainers (Redis — the platform's `TestImages`), `Platform.Shared.Testing` (`FakeIdentityServer`, the OIDC authority; `RouteAccess`, `ShouldBeNone`, `ShouldBeProblemAsync` — an error answer's status, code and trace id), `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`, for the lines a query must stay out of), MassTransit's test harness (the bus in memory on every test host, `AdminBff.Create` — no broker runs in the tests)
 
 ## Forbidden Patterns
 - **Tokens on the frontend** — the browser only ever holds a random secret in a cookie; access/refresh tokens live in Redis only
@@ -26,43 +28,50 @@ The only entry point for the admin SPA. Holds OAuth tokens server-side (Redis), 
 
 ## Architectural Rules
 - **Single project:** `TurnBasedGame.AdminBffService.Api` (`.Api` suffix — any HTTP API project carries it)
+- **The mechanics are the platform's package:** `AddPlatformBff(configuration, AdminBffApplication.Definition)`,
+  `UsePlatformBff()`, `MapPlatformBffSignIn()`, `MapPlatformBffProxy()` — the session scheme and its admin policy
+  (`RequiresAdmin`), the sign-in, the token's refresh and its propagation, CSRF, the key ring, `Platform:Version`; the
+  package's own tests prove them, this BFF's tests hold what it adds (its routes and their access, the systems overview,
+  its limits, its names). Nothing of the mechanics is copied here. `AdminBffApplication.Definition` names it —
+  `admin-bff` in Redis, the cookie `tbgp.admin.session`: what a deployment already holds, so it stays
 - **Session cookie:** `HttpOnly`, `SameSite=Strict`, `Secure` when the BFF's public address is https; its value is a random secret (`SessionSecret`, 32 bytes) the server does not keep. The session's key in Redis is the secret's SHA-256, and the session's own id (a UUIDv7) is what the logs carry
 - **HTTPS by the public address:** the scheme of `Bff:RedirectUri` decides, never the environment's name — https: the session and correlation cookies are `Secure` and OpenIddict takes the sign-in only over https; a local address over plain http (the local stack) lifts both. `Bff:Authority` and `Bff:RedirectUri` are https, or plain http only when local; anything else stops the start. Behind an edge proxy that takes TLS off, `ForwardedHeaders` must trust it, or every sign-in fails (a 500: a deployment error)
-- **Key ring:** the Data Protection keys (they protect the sign-in's state between `/login` and `/signin-oidc`) live in Redis under `admin-bff:data-protection:keys`, application name `admin-bff` (`Auth/KeyRing.cs`), unencrypted by choice (`NullXmlEncryptor`) — that Redis holds the sessions' tokens anyway. The OpenIddict client's encryption and signing keys are ephemeral (in memory, new at each start): with Data Protection they protect nothing
-- **Access:** the BFF session is the default authentication scheme and a fallback policy requires an admin session everywhere — no session → 401, a session without `platform.admin` → 403; an exception declares `.AllowAnonymous()` — only the sign-in flow (`/login`, `/signin-oidc`, `/logout`) and the probes do (in Development the API document too), which `BffAccessTests` holds (`RouteAccess`). Every `/api` request carries `X-CSRF: 1`
+- **Key ring:** the Data Protection keys (they protect the sign-in's state between `/login` and `/signin-oidc`) live in Redis under `admin-bff:data-protection:keys`, application name `admin-bff` (the package's `KeyRing`), unencrypted by choice — that Redis holds the sessions' tokens anyway. The OpenIddict client's encryption and signing keys are ephemeral (in memory, new at each start): with Data Protection they protect nothing
+- **Access:** the BFF session is the default authentication scheme and a fallback policy requires an admin session everywhere — no session → 401, a session without `platform.admin` → 403; an exception declares `.AllowAnonymous()` — only the sign-in flow (`/login`, `/signin-oidc`, `/logout`, `/signout-callback-oidc`) and the probes do (in Development the API document too), which `BffAccessTests` holds (`RouteAccess`). Every `/api` request carries `X-CSRF: 1`
 - **The admin decision:** the session's principal carries the `scope` claims of its access token as they are (the token is read, not validated: it came over the back channel and never left the store), and the platform's `PlatformAdminRequirement` decides on them. The services check the same scope themselves; the owner's actions (`grant-admin`, `revoke-admin`) are decided by the Identity Service
 - **Request bodies:** at most 64 KB on any route (the platform's default, `RequestLimits`); the one route that takes more declares it as its route's `MaxRequestBodySize` — the email templates (`/api/admin/email-templates/**`, `ProxyConfig.EmailTemplateBodyBytes`: the Identity Service's own limit of those routes, which the platform host's consistency checks hold it equal to). `RequestBodyLimitTests` lists it; a new one goes there
-- **Silent refresh:** check access-token expiry before each downstream call; refresh via `TokenService` when within `Bff:RefreshWindow` of expiry. It runs as a step of the proxy pipeline (`SessionAccessTokenMiddleware`), the transform only attaches the token: YARP turns an exception from a transform into a bare 502. The refreshed token's scopes decide from the next request on
-- **Time:** "now" comes from the registered `TimeProvider` — a session's token near its expiry, a token response's expiry when it names none; the tests fix it with `FakeTimeProvider` (`TheTokensExpiry_ShouldBeJudgedByTheBffsClock`)
-- **Logout:** delete Redis session + revoke refresh token at Identity (`/connect/revoke`) + clear cookie
-- **Tests:** one Redis, one identity stand-in, one set of components and one BFF host for the run (`TestEnvironment`, a `[SetUpFixture]`) and one fixture at a time (`LevelOfParallelism(1)`); a fixture keeps its sessions under keys of its own, so none cleans after another; a host that needs another state (Redis or the identity provider down, another clock) is a factory of its own
+- **Silent refresh:** the package checks the access token's expiry before each downstream call and refreshes it within `Bff:RefreshWindow` of expiry, one refresh per session at a time; the expiry is the token response's `expires_in`, else the token's own `exp`, else the sign-in or refresh fails as the identity provider's fault (502). It runs as a step of the proxy pipeline, the transform only attaches the token: YARP turns an exception from a transform into a bare 502. The refreshed token's scopes decide from the next request on
+- **Time:** "now" comes from the registered `TimeProvider` — whether a session's token is near its expiry
+- **Logout:** delete Redis session + revoke refresh token at Identity (`/connect/revoke`) + clear cookie + end the Identity Service's own sign-in (RP-Initiated Logout: a redirect to its end-session endpoint, back to `/signout-callback-oidc`, `Bff:PostLogoutRedirectUri`; `/?signOutError=Bff.SignOutIncomplete` when it cannot be reached), so signing in again in the same browser asks for the password
+- **An account's access taken away:** `AccountAccessEndedConsumer` ends every session of the account on the Identity Service's events (ban, closed account, admin rights taken) — the bus for a process with no database (`AddPlatformMassTransitConsumers`), no inbox: ending sessions twice changes nothing; `AccountSessionsEndTests`
+- **Tests:** one Redis, one identity stand-in, one set of components and one BFF host for the run (`TestEnvironment`, a `[SetUpFixture]`) and one fixture at a time (`LevelOfParallelism(1)`); a fixture keeps its sessions under keys of its own, so none cleans after another; a host that needs other settings (a lower limit, a component down) is a factory of its own
 - **The shared checks:** `Platform.Shared.Build` is a global package reference — analyzers as errors, the banned APIs (no `DateTime.UtcNow`, no `Guid.NewGuid` in code), the reference checks, the audit of vulnerable packages
 - **Errors:** `UsePlatformWeb()` runs first in the pipeline, right after `UsePlatformRequestLogging()`, so a failure anywhere below it and every bodyless error status (401, 403, 404, 429, 502) answer with `errorCode` + `traceId`
 - **Temporary failures:** a session store that cannot be reached is a 503 + `Retry-After`, an Identity Service that cannot be reached during a refresh a 502 with the session kept
 - **Systems overview:** the components are called in parallel, each call bounded by a timeout; a component that does not answer is reported as such (`Unreachable`) and never fails the overview. This BFF states itself in-process, through the same platform methods as its own `/ready` and `/version`
 - **Routes:** every admin endpoint of a service is reachable, and `AdminRoute_ShouldReachItsService` lists them; a new one goes into that test
-- **Settings checked at start:** `Bff` (`AdminBffOptionsValidator`; the proxy and the OpenIddict client read the checked options), `Platform:Version`, `RateLimiting`, `ForwardedHeaders`, `ConnectionStrings:redis` — a missing or invalid value stops the start with the key's name
-- **Settings:** `appsettings.json` holds only the BFF's behaviour (log levels, the rate limits, `Bff:ClientId`, the session's lifetimes, the console log), and `SettingsTests` keeps it so. The platform's version (`Platform:Version`) is the release's: the platform's compose file gives it, the local stack gives `local`. The deployment's environment — `ConnectionStrings:redis`, the `Bff` addresses, `Bff:Authority`, `Bff:RedirectUri`, `Bff:ClientSecret`, the Seq sink — comes from the environment file (`UsePlatformEnvironmentFile`, the first call after the builder: `/run/secrets/environment.json`, required in Production); the local stack gives the same keys as environment variables. The tests set them on their host (`AdminBff.Create`)
-- **Logs:** levels only from `Logging:LogLevel`; explicit lines are source-generated (`Auth/BffLog.cs`): a sign-in, a sign-out, a session ended by a rejected refresh token, a revocation at logout that failed (a Warning). A line names the session by its own id and never carries the cookie's secret or a token
+- **Settings checked at start:** `Bff` — the components' addresses (`AdminBffOptions`, `AdminBffOptionsValidator`; the proxy and the systems overview read the checked options) and the sign-in's and session's keys (the package's `BffOptions`), `Platform:Version`, `RateLimiting`, `ForwardedHeaders`, `ConnectionStrings:redis`, `RabbitMQ:Host`, `Messaging:Retry` — a missing or invalid value stops the start with the key's name
+- **Settings:** `appsettings.json` holds only the BFF's behaviour (log levels, the rate limits, `Bff:ClientId`, the session's lifetimes, the bus's retry ladder `Messaging:Retry`, the console log), and `SettingsTests` keeps it so. The platform's version (`Platform:Version`) is the release's: the platform's compose file gives it, the local stack gives `local`. The deployment's environment — `ConnectionStrings:redis`, `RabbitMQ:Host`, the `Bff` addresses, `Bff:Authority`, `Bff:RedirectUri`, `Bff:PostLogoutRedirectUri`, `Bff:ClientSecret`, the Seq sink — comes from the environment file (`UsePlatformEnvironmentFile`, the first call after the builder: `/run/secrets/environment.json`, required in Production); the local stack gives the same keys as environment variables. The tests set them on their host (`AdminBff.Create`)
+- **Logs:** levels only from `Logging:LogLevel`; the package's explicit lines are source-generated: a sign-in, a refused sign-in (a Warning), a sign-out, a session ended by a rejected refresh token, a revocation at logout that failed (a Warning), an account's sessions ended. A line names the session by its own id and never carries the cookie's secret or a token
 - **A query stays out of the logs:** a request is logged by its path; a query is the admin's (a registry's search text and filters, the hub's connection token). YARP writes "Proxying to" the address with its query at Information, so the `Yarp` category starts at Warning, and `AProxiedRequest_ShouldWriteNoLineCarryingItsQuery` checks every line — its message, properties, exception and scopes
 - **Seq sink:** `Serilog.Sinks.Seq` beside the console sink of `appsettings.json`, named by the environment (`Serilog:WriteTo:Seq`: `Name`, `Args:serverUrl`); required in Production, elsewhere optional — the tests ship their logs nowhere
 
 ## Naming Conventions
 - Solution: `AdminBffService.sln`
 - Project: `TurnBasedGame.AdminBffService.Api`
-- Redis key prefix: `admin-bff:` (sessions `admin-bff:session:…`, the key ring `admin-bff:data-protection:keys`)
+- Redis key prefix: `admin-bff:` (sessions `admin-bff:sessions:…`, the account index `admin-bff:account:{id}:sessions`, the key ring `admin-bff:data-protection:keys`)
 - Session cookie: `tbgp.admin.session`
 
 ## Endpoints
 | Method | Route | Purpose |
 |---|---|---|
 | `GET` | `/login` | Start Authorization Code + PKCE flow |
-| `GET` | `/signin-oidc` | OAuth callback (store tokens, set cookie) |
-| `POST` | `/logout` | Delete session + revoke + clear cookie |
+| `GET` | `/signin-oidc` | OAuth callback (store tokens, set cookie); a refused sign-in → `/?signInError=…` |
+| `POST` | `/logout` | Delete session + revoke + end the sign-in at Identity (redirect to its end session endpoint) |
+| `GET` | `/signout-callback-oidc` | The Identity Service's return once it ended its sign-in → the app |
 | `GET` | `/api/admin/systems` | The systems overview: the platform version + every component's `/version` and `/ready` (4 services + user-bff over HTTP, this BFF in-process), `degraded` flag |
 | `GET` | `/version`, `/health`, `/ready` | This BFF's own build version + probes (the image's `HEALTHCHECK` runs the BFF with `--healthcheck`, which asks its `/ready` — `ReadinessProbe`, the first statement of `Program.cs`) |
-| `*` | `/api/admin/players/**`, `/api/admin/email-templates/**` | YARP proxy → Identity `/admin/**` |
-| `POST` | `/api/admin/players/{id}/deactivate` | YARP proxy → Identity `/players/{id}/deactivate` (one endpoint with the player's own) |
+| `*` | `/api/admin/accounts/**`, `/api/admin/email-templates/**` | YARP proxy → Identity `/admin/**` (the accounts' registry and every admin and owner action on an account, deactivation included; the email templates — the owner's) |
 | `*` | `/api/admin/conversations/**` | YARP proxy → Chat `/admin/**` |
 | `*` | `/api/admin/sessions/**` | YARP proxy → Game `/admin/**` |
 | `*` | `/hubs/notifications/**` | YARP proxy → Notification hub (`admin:monitoring`) |

@@ -7,8 +7,8 @@ namespace TurnBasedGame.AdminBffService.Api.Proxy;
 /// Builds YARP route/cluster configuration for the Admin BFF. All
 /// routes proxy to admin endpoints of the Identity/Chat/Game services and the
 /// Notification SignalR hub (admin:monitoring group). Every route needs an admin
-/// session (the default authorization policy); the Bearer access token is attached
-/// downstream by the <see cref="TokenPropagationTransform"/>.
+/// session (the default authorization policy); the platform's BFF package attaches the
+/// session's access token to every proxied request.
 /// </summary>
 public static class ProxyConfig
 {
@@ -23,10 +23,9 @@ public static class ProxyConfig
     {
         var routes = new List<RouteConfig>
         {
-            // Identity: the registry and every admin action on a player keep the /admin prefix — strip /api.
-            Route("identity", "/api/admin/players/{**catch-all}", "identity-admin-players", stripPrefix: "/api"),
-            // Identity: deactivation is one endpoint with the player's own, under /players — strip /api/admin.
-            Route("identity", "/api/admin/players/{id}/deactivate", "identity-deactivate", stripPrefix: "/api/admin", methods: ["POST"]),
+            // Identity: the accounts' registry and every admin and owner action on an account keep the /admin prefix —
+            // strip /api.
+            Route("identity", "/api/admin/accounts/{**catch-all}", "identity-admin-accounts", stripPrefix: "/api"),
             // Identity: the email templates keep the /admin prefix — strip /api; a template's HTML is the one body past
             // the platform's default.
             Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates", stripPrefix: "/api")
@@ -50,17 +49,13 @@ public static class ProxyConfig
         return (routes, clusters);
     }
 
-    private static RouteConfig Route(string clusterId, string path, string routeId, string? stripPrefix = null, string[]? methods = null)
+    private static RouteConfig Route(string clusterId, string path, string routeId, string? stripPrefix = null)
     {
         var route = new RouteConfig
         {
             RouteId = routeId,
             ClusterId = clusterId,
-            Match = new RouteMatch
-            {
-                Path = path,
-                Methods = methods
-            }
+            Match = new RouteMatch { Path = path }
         };
 
         return stripPrefix is null

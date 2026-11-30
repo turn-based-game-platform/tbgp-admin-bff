@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Platform.Shared.Bff;
 using Platform.Shared.Web;
 
 namespace TurnBasedGame.AdminBffService.Api.Systems;
@@ -34,7 +35,7 @@ public static class SystemsEndpoints
         HealthCheckService healthChecks,
         JsonSerializerOptions jsonOptions,
         IOptions<AdminBffOptions> options,
-        IOptions<PlatformOptions> platformOptions,
+        IOptions<PlatformReleaseOptions> platformOptions,
         IHostEnvironment environment,
         CancellationToken ct)
     {
