@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **What an account signs in with changed ends its sessions here:** on the Identity Service's
+  `identity-service.account-credentials-changed` (a password changed or reset, an e-mail address changed) every session
+  of the account ends at once, as on a ban, a closed account or the admin's rights taken — its next request is a 401.
+
 ### Dependencies
 
 - Bumped `TurnBasedGame.Contracts` to **1.3.0**: the event of what an account signs in with changed (only added).
