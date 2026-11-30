@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dependencies
+
+- Bumped `Platform.Shared.*` to **1.33.1**: the request log writes only the levels `Logging:LogLevel` lets through — at
+  the default of Information a probe that answers is no longer written.
+
 ## [0.7.0] - 2026-11-29
 
 ### Changed

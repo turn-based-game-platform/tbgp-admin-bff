@@ -7,14 +7,14 @@
   <!-- The platform's shared checks hold every project of this repository: analyzers as errors, the banned APIs, the
        reference checks, the audit of vulnerable packages. -->
   <ItemGroup>
-    <GlobalPackageReference Include="Platform.Shared.Build" Version="1.33.0" />
+    <GlobalPackageReference Include="Platform.Shared.Build" Version="1.33.1" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Platform Shared: the BFF's mechanics (the sign-in, the session, the token, the proxy) -->
-    <PackageVersion Include="Platform.Shared.Bff" Version="1.33.0" />
+    <PackageVersion Include="Platform.Shared.Bff" Version="1.33.1" />
     <!-- The bus: the Identity Service's events that end an account's sessions -->
-    <PackageVersion Include="Platform.Shared.Messaging" Version="1.33.0" />
+    <PackageVersion Include="Platform.Shared.Messaging" Version="1.33.1" />
     <!-- The product's integration events -->
     <PackageVersion Include="TurnBasedGame.Contracts" Version="1.2.0" />
 
@@ -42,6 +42,6 @@
     <PackageVersion Include="Testcontainers.Redis" Version="4.16.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="10.11.0" />
-    <PackageVersion Include="Platform.Shared.Testing" Version="1.33.0" />
+    <PackageVersion Include="Platform.Shared.Testing" Version="1.33.1" />
   </ItemGroup>
 </Project>
