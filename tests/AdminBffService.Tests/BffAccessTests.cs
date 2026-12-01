@@ -73,7 +73,7 @@ public sealed class BffAccessTests
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
-    // The API document is listed as the test host publishes it; a deployment publishes it only when it says so.
+    // The test host publishes the API document, as a deployment that turns it on does.
     [Test]
     public void TheRoutesAnyoneMayCall_ShouldBeTheSignInFlowTheProbesAndTheApiDocument()
     {
