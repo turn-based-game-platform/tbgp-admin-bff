@@ -71,8 +71,8 @@ try
     // every bodyless error status (401, 403, 404, 429, 502) answer with the platform problem body.
     app.UsePlatformWeb();
 
-    // The API document and the page that reads it, anonymous — where the deployment publishes them
-    // (Diagnostics:ApiDocument), whatever its environment's name.
+    // The API document and the page that reads it, where the deployment publishes them (Diagnostics:ApiDocument) —
+    // anonymous: the page is served ahead of the BFF's session.
     app.MapPlatformOpenApi();
 
     app.UsePlatformBff();
