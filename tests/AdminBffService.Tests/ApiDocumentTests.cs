@@ -11,7 +11,7 @@ namespace TurnBasedGame.AdminBffService.Tests;
 public sealed class ApiDocumentTests
 {
     [Test]
-    public async Task TheApiDocument_ShouldNameEveryAnswer()
+    public async Task TheDocument_ShouldNameEveryAnswer()
     {
         using var client = AdminBff.Client(TestEnvironment.Bff);
 
