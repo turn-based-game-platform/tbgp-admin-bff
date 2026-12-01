@@ -71,10 +71,9 @@ try
     // every bodyless error status (401, 403, 404, 429, 502) answer with the platform problem body.
     app.UsePlatformWeb();
 
-    if (app.Environment.IsDevelopment())
-    {
-        app.UsePlatformSwagger();
-    }
+    // The API document and the page that reads it, anonymous — where the deployment publishes them
+    // (Diagnostics:ApiDocument), whatever its environment's name.
+    app.MapPlatformOpenApi();
 
     app.UsePlatformBff();
     app.UsePlatformRateLimiting();

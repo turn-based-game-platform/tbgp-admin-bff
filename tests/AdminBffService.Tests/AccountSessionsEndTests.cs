@@ -99,6 +99,7 @@ public sealed class AccountSessionsEndTests
     private static async Task<string> SeedSessionAsync(Guid account)
     {
         var secret = SessionSecret.Create();
+        var now = Bff.Services.GetRequiredService<TimeProvider>().GetUtcNow();
         using var scope = Bff.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISessionStore>().SaveAsync(new BffSession
         {
@@ -106,8 +107,9 @@ public sealed class AccountSessionsEndTests
             StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = AdminBff.AdminAccessToken,
             RefreshToken = AdminBff.SessionRefreshToken,
-            AccessTokenExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(1),
-            UserId = account.ToString()
+            AccessTokenExpiresAtUtc = now.AddHours(1),
+            UserId = account.ToString(),
+            SignedInAtUtc = now
         });
         return secret;
     }

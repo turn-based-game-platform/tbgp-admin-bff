@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Platform.Shared.Bff;
 using Platform.Shared.Testing;
+using Platform.Shared.Web;
 using TurnBasedGame.AdminBffService.Api;
 using TurnBasedGame.AdminBffService.Api.Sessions;
 
@@ -37,6 +38,14 @@ public static class AdminBff
     /// give it; <paramref name="settings"/> override the rest.
     /// </summary>
     public static WebApplicationFactory<Program> Create(string redis, string authority, params (string Key, string Value)[] settings)
+        => Build(redis, authority, clock: null, settings);
+
+    /// <summary>The BFF as <see cref="Create"/> builds it, on <paramref name="clock"/> — a clock a test moves instead of waiting.</summary>
+    public static WebApplicationFactory<Program> CreateOnClock(string redis, string authority, TimeProvider clock)
+        => Build(redis, authority, clock, []);
+
+    private static WebApplicationFactory<Program> Build(
+        string redis, string authority, TimeProvider? clock, (string Key, string Value)[] settings)
     {
         var components = TestEnvironment.Components;
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -54,6 +63,9 @@ public static class AdminBff
             builder.UseSetting("Bff:PostLogoutRedirectUri", "https://localhost/signout-callback-oidc");
             builder.UseSetting("RabbitMQ:Host", TestBroker.UnreachableHost);
             builder.UseSetting("Platform:Version", PlatformVersion);
+
+            // The document every route's answers are checked against: a developer's setting, which a deployment turns on.
+            builder.UseSetting($"{DiagnosticsOptions.SectionName}:{nameof(DiagnosticsOptions.ApiDocument)}", "true");
             foreach (var (key, value) in settings)
             {
                 builder.UseSetting(key, value);
@@ -67,6 +79,10 @@ public static class AdminBff
             builder.ConfigureTestServices(services => services
                 .AddMassTransitTestHarness(bus => bus.AddConsumer<AccountAccessEndedConsumer>())
                 .Configure<MassTransitHostOptions>(options => options.WaitUntilStarted = true));
+            if (clock is not null)
+            {
+                builder.ConfigureTestServices(services => services.AddSingleton(clock));
+            }
         });
     }
 
@@ -95,19 +111,24 @@ public static class AdminBff
         return client;
     }
 
-    /// <summary>Stores a session as the sign-in flow would and returns the secret its cookie would hold.</summary>
+    /// <summary>
+    /// Stores a session as the sign-in flow would — signed in now by the BFF's own clock, which its cap and its token's
+    /// expiry are counted by — and returns the secret its cookie would hold.
+    /// </summary>
     public static async Task<string> SeedSessionAsync(
         WebApplicationFactory<Program> bff, string accessToken, TimeSpan? accessTokenExpiresIn = null)
     {
         var secret = SessionSecret.Create();
+        var now = bff.Services.GetRequiredService<TimeProvider>().GetUtcNow();
         var session = new BffSession
         {
             SessionId = Guid.CreateVersion7().ToString("N"),
             StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = accessToken,
             RefreshToken = SessionRefreshToken,
-            AccessTokenExpiresAtUtc = DateTimeOffset.UtcNow.Add(accessTokenExpiresIn ?? TimeSpan.FromHours(1)),
-            UserId = Guid.CreateVersion7().ToString()
+            AccessTokenExpiresAtUtc = now.Add(accessTokenExpiresIn ?? TimeSpan.FromHours(1)),
+            UserId = Guid.CreateVersion7().ToString(),
+            SignedInAtUtc = now
         };
 
         using var scope = bff.Services.CreateScope();
