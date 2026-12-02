@@ -28,7 +28,10 @@ public enum ComponentHealth
     /// <summary>200 — every dependency it checks is healthy.</summary>
     Ready,
 
-    /// <summary>200 <c>degraded</c> — a soft dependency (the message bus) is failing; it still serves.</summary>
+    /// <summary>
+    /// 200 <c>degraded</c> — a soft dependency (the message bus, its outbox, a Redis that is only a cache) is failing; it
+    /// still serves.
+    /// </summary>
     Degraded,
 
     /// <summary>Any other answer (503 when a hard dependency fails) — it does not serve.</summary>

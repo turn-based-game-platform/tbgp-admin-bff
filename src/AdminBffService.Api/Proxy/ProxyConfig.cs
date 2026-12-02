@@ -21,18 +21,15 @@ public static class ProxyConfig
 
     public static (IReadOnlyList<RouteConfig> Routes, IReadOnlyList<ClusterConfig> Clusters) Build(AdminBffOptions options)
     {
+        // A service's admin routes keep their /admin prefix: the proxy strips only /api.
         var routes = new List<RouteConfig>
         {
-            // Identity: the accounts' registry and every admin and owner action on an account keep the /admin prefix —
-            // strip /api.
+            // The accounts' registry and every admin and owner action on an account.
             Route("identity", "/api/admin/accounts/{**catch-all}", "identity-admin-accounts", stripPrefix: "/api"),
-            // Identity: the email templates keep the /admin prefix — strip /api; a template's HTML is the one body past
-            // the platform's default.
+            // A template's HTML is the one body past the platform's default.
             Route("identity", "/api/admin/email-templates/{**catch-all}", "identity-email-templates", stripPrefix: "/api")
                 with { MaxRequestBodySize = EmailTemplateBodyBytes },
-            // Chat admin endpoints keep the /admin prefix — strip /api.
             Route("chat", "/api/admin/conversations/{**catch-all}", "chat", stripPrefix: "/api"),
-            // Game admin endpoints keep the /admin prefix — strip /api.
             Route("game", "/api/admin/sessions/{**catch-all}", "game", stripPrefix: "/api"),
             // The whole hub path: a SignalR client negotiates (/hubs/notifications/negotiate) before it connects.
             Route("notification", "/hubs/notifications/{**catch-all}", "notification")
