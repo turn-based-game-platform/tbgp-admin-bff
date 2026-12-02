@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Bff;
@@ -30,7 +31,9 @@ public static class SystemsEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetSystemsOverview(
+    // Typed, so the API document names the body; the overview refuses nothing of its own — a component that fails is a
+    // line of it, and the platform answers who may not open it.
+    private static async Task<Ok<SystemsOverviewDto>> GetSystemsOverview(
         IHttpClientFactory httpClientFactory,
         HealthCheckService healthChecks,
         JsonSerializerOptions jsonOptions,
@@ -54,7 +57,7 @@ public static class SystemsEndpoints
             .Select(component => GetComponentAsync(client, jsonOptions, component.Name, component.BaseUrl, ct))
             .Append(GetSelfAsync(healthChecks, environment.EnvironmentName, ct)));
 
-        return Results.Ok(new SystemsOverviewDto(
+        return TypedResults.Ok(new SystemsOverviewDto(
             platformOptions.Value.Version,
             components,
             Degraded: components.Any(component => component.Health != ComponentHealth.Ready)));

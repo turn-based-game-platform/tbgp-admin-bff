@@ -77,10 +77,29 @@ public sealed class AccountSessionsEndTests
         (await SessionOfAsync(stranger)).Should().NotBeNull();
     }
 
+    [Test]
+    public async Task ChangedSignInCredentials_ShouldEndEverySessionOfTheAccount_AndNoOther()
+    {
+        TestLog.Arrange("an admin signed in on two browsers, another admin on a third");
+        var account = Guid.CreateVersion7();
+        var first = await SeedSessionAsync(account);
+        var second = await SeedSessionAsync(account);
+        var stranger = await SeedSessionAsync(Guid.CreateVersion7());
+
+        TestLog.Act("the admin's password changes at the Identity Service");
+        await Harness.Bus.Publish(new AccountCredentialsChangedEvent { AccountId = account });
+
+        TestLog.Assert("both of its sessions are gone, the other admin's is kept");
+        (await Eventually.TrueAsync(async () => await SessionOfAsync(first) is null)).Should().BeTrue();
+        (await SessionOfAsync(second)).Should().BeNull();
+        (await SessionOfAsync(stranger)).Should().NotBeNull();
+    }
+
     /// <summary>An admin session of <paramref name="account"/>, stored as the sign-in flow would; the secret its cookie would hold.</summary>
     private static async Task<string> SeedSessionAsync(Guid account)
     {
         var secret = SessionSecret.Create();
+        var now = Bff.Services.GetRequiredService<TimeProvider>().GetUtcNow();
         using var scope = Bff.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISessionStore>().SaveAsync(new BffSession
         {
@@ -88,8 +107,9 @@ public sealed class AccountSessionsEndTests
             StoreKey = SessionSecret.StoreKeyOf(secret),
             AccessToken = AdminBff.AdminAccessToken,
             RefreshToken = AdminBff.SessionRefreshToken,
-            AccessTokenExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(1),
-            UserId = account.ToString()
+            AccessTokenExpiresAtUtc = now.AddHours(1),
+            UserId = account.ToString(),
+            SignedInAtUtc = now
         });
         return secret;
     }

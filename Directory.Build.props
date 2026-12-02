@@ -6,25 +6,10 @@
          to main releases the service - its image in GHCR and the tag v<version> - so it carries a new
          version, a dependency-only change included: the main pipeline refuses a version already tagged.
          The platform release (the bundle of service versions) lives in the tbgp-deploy repository.
-         Stamped into AssemblyInformationalVersion (<version>+<gitSha>) and served at GET /version. -->
-    <VersionPrefix>0.7.0</VersionPrefix>
+         Stamped into AssemblyInformationalVersion (<version>+<gitSha>) and served at GET /version: the .NET SDK reads
+         the commit from the repository itself (its built-in Source Link); the image, built without the repository,
+         is given it (SourceRevisionId, the Dockerfile's SOURCE_REVISION). No repository and no value - no commit. -->
+    <VersionPrefix>0.8.0</VersionPrefix>
   </PropertyGroup>
-
-  <!-- Stamp the git commit into AssemblyInformationalVersion (<version>+<sha>) so GET /version
-       reports exactly which commit is running. Best-effort: no git (or no repo) -> no commit
-       suffix, and /version reports a null commit. WorkingDirectory pins git to this repo so it
-       works regardless of the build's current directory. -->
-  <Target Name="SetSourceRevisionId"
-          BeforeTargets="InitializeSourceControlInformation"
-          Condition="'$(SourceRevisionId)' == ''">
-    <Exec Command="git rev-parse HEAD"
-          WorkingDirectory="$(MSBuildProjectDirectory)"
-          ConsoleToMSBuild="true"
-          ContinueOnError="true"
-          StandardOutputImportance="low"
-          StandardErrorImportance="low">
-      <Output TaskParameter="ConsoleOutput" PropertyName="SourceRevisionId" />
-    </Exec>
-  </Target>
 
 </Project>

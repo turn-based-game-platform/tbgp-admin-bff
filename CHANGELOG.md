@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
+### Security
+
+- **An admin signs in anew each time:** `/login` asks the Identity Service for a sign-in made there and then
+  (`prompt=login`) — the admin's own step, never a sign-in the Identity Service still holds in the browser — and a
+  sign-in its identity token says was made before the sign-in started (`auth_time`) is refused:
+  `/?signInError=Bff.SignInFailed`, no session.
+- **A session lives eight hours at most, and an hour without the admin ends it:** eight hours from its sign-in, however
+  it is used (`Bff:SessionAbsoluteExpiration`), its next request is a 401; the idle hour (`Bff:SessionSlidingExpiration`)
+  is renewed only by the admin's own requests — not by those the admin app marks as its own (`X-Background: 1`), not by
+  the hub's connection, not by a token's refresh. The notification hub's connection ends once its session is gone,
+  checked every minute (`Bff:SessionCheckInterval`).
+- **The services no longer see the browser's cookies:** a proxied request carried the browser's `Cookie` header — the
+  session's secret among them — to the service behind, which knows the admin by the token alone.
+
+### Added
+
+- **What an account signs in with changed ends its sessions here:** on the Identity Service's
+  `identity-service.account-credentials-changed` (a password changed or reset, an e-mail address changed) every session
+  of the account ends at once, as on a ban, a closed account or the admin's rights taken — its next request is a 401.
+- **A signed-in caller refused for want of the admin scope is a line of the log:** a Warning naming the route's path.
+
+### Changed
+
+- **The API document names every answer, and the deployment decides where it is published:** the systems overview
+  answers `SystemsOverviewDto` (it named no body), every error answer is the platform's problem, the sign-in's routes
+  are redirects (302); the document (`/openapi/v1.json`) and the page that reads it (`/swagger`) are published, anonymous,
+  where `Diagnostics:ApiDocument` says so — no longer in Development by the environment's name; an exception's stack in
+  its error answer likewise only by `Diagnostics:StackTraces`.
+- **The environment file and the Seq sink are what the deployment says, in any environment:** the environment file is
+  read when it exists (it was required in Production) — a deployment without it stops at the first key its settings'
+  check misses, naming it; the logs go to Seq when the environment names the sink, whose address must then be an
+  absolute http or https one (it was required in Production).
+
+### Dependencies
+
+- Bumped `TurnBasedGame.Contracts` to **1.3.0**: the event of what an account signs in with changed (only added).
+- Bumped `Platform.Shared.*` to **1.34.0**, past **1.33.1** (the request log writes only the levels `Logging:LogLevel`
+  lets through — at the default of Information a probe that answers is no longer written); the tests take
+  `Microsoft.Extensions.TimeProvider.Testing` again, for a clock a test moves. The commit `/version` reports is read by
+  the SDK's own Source Link: the repository's step that asked git for it is gone, and a test holds the stamp.
+
 ## [0.7.0] - 2026-11-29
 
 ### Changed
