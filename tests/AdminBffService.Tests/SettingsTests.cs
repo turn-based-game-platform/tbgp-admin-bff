@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Bff;
 using Platform.Shared.Testing;
@@ -44,5 +46,18 @@ public sealed class SettingsTests
         session.SessionSlidingExpiration.Should().Be(TimeSpan.FromHours(1));
         session.SessionAbsoluteExpiration.Should().Be(TimeSpan.FromHours(8));
         session.SessionCheckInterval.Should().Be(TimeSpan.FromMinutes(1));
+    }
+
+    [Test]
+    public void OpenIddictsLines_ShouldStartAtWarning()
+    {
+        // OpenIddict's client writes a line at Information for every request of a sign-in or a refresh — the request it
+        // sent with its parameters, the answer it read; the BFF's own lines tell a sign-in, so OpenIddict's categories
+        // start at Warning.
+        var settings = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(TestContext.CurrentContext.TestDirectory, "appsettings.json")).Build();
+        using var logging = LoggerFactory.Create(builder => builder.AddConfiguration(settings.GetSection("Logging")).AddFakeLogging());
+
+        logging.CreateLogger("OpenIddict.Client.OpenIddictClientDispatcher").IsEnabled(LogLevel.Information).Should().BeFalse();
     }
 }

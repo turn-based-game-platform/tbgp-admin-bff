@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **OpenIddict's lines start at Warning:** its client wrote a line at Information for every request of a sign-in or a
+  refresh — the request it sent with its parameters, the PKCE verifier among them, and the answer it read; the BFF's own
+  lines tell a sign-in.
+
 ### Dependencies
 
 - **Platform.Shared 1.35.0:** a request to `/api` with no client address is refused rather than counted under one budget
