@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Dependencies
+
+- **Platform.Shared 1.35.0:** a request to `/api` with no client address is refused rather than counted under one budget
+  every such request shared (a host on Kestrel always has an address); the packages describe their whole public API.
+
 ## [0.8.0] - 2026-12-02
 
 ### Security
