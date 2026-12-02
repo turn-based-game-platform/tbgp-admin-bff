@@ -15,8 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Dependencies
 
-- **Platform.Shared 1.35.0:** a request to `/api` with no client address is refused rather than counted under one budget
-  every such request shared (a host on Kestrel always has an address); the packages describe their whole public API.
+- **Platform.Shared 1.36.0**, past 1.35.0: a request to `/api` with no client address is refused rather than counted
+  under one budget every such request shared (a host on Kestrel always has an address); the packages describe their
+  whole public API. The HTTP client factory writes from Warning: a sign-in's and a refresh's calls to the identity
+  provider and the systems overview's calls to the components no longer leave four lines each at Information, their
+  addresses among them.
 
 ## [0.8.0] - 2026-12-02
 
