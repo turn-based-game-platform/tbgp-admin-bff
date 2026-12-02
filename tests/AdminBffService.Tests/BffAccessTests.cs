@@ -63,6 +63,7 @@ public sealed class BffAccessTests
     [TestCase("/health")]
     [TestCase("/ready")]
     [TestCase("/version")]
+    [TestCase("/openapi/v1.json")]
     public async Task ProcessEndpoints_ShouldStayAnonymous(string path)
     {
         using var client = AdminBff.Client(Bff);
@@ -72,13 +73,15 @@ public sealed class BffAccessTests
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
+    // The test host publishes the API document, as a deployment that turns it on does.
     [Test]
-    public void TheRoutesAnyoneMayCall_ShouldBeTheSignInFlowAndTheProbes()
+    public void TheRoutesAnyoneMayCall_ShouldBeTheSignInFlowTheProbesAndTheApiDocument()
     {
         var open = RouteAccess.Of(Bff.Services).Where(route => route.Anonymous).Select(route => route.Route);
 
         open.Should().BeEquivalentTo(
-            "GET /login", "GET /signin-oidc", "POST /logout", "GET /signout-callback-oidc", "GET /health", "GET /ready", "GET /version");
+            "GET /login", "GET /signin-oidc", "POST /logout", "GET /signout-callback-oidc", "GET /health", "GET /ready", "GET /version",
+            "GET /openapi/{documentName}.json");
     }
 
     // ── the names a deployment already holds ─────────────────────────────────────────────────────

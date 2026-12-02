@@ -41,6 +41,8 @@ public sealed class SystemsOverviewTests
         Component(overview, "identity-service").Checks.Should().Equal(new ReadinessCheck("postgres", HealthStatus.Healthy));
         Component(overview, "admin-bff").Version!.Service.Should().Be("admin-bff");
         Component(overview, "admin-bff").Version!.BuildTimeUtc.Should().NotBeNull("it states itself as its own /version does");
+        Component(overview, "admin-bff").Version!.Commit.Should().MatchRegex(
+            "^[0-9a-f]{40}$", "the build stamps the commit it was made from");
         var ownChecks = Component(overview, "admin-bff").Checks;
         ownChecks.Should().HaveCount(2).And.OnlyContain(check => check.Status == HealthStatus.Healthy);
         ownChecks.Should().ContainSingle(check => check.Name == RedisReadinessCheck.Name);
