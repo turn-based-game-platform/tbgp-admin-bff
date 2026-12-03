@@ -81,7 +81,8 @@ public sealed class BffAccessTests
 
         open.Should().BeEquivalentTo(
             "GET /login", "GET /signin-oidc", "POST /logout", "GET /signout-callback-oidc", "GET /health", "GET /ready", "GET /version",
-            "GET /openapi/{documentName}.json");
+            "GET /openapi/{documentName}.json",
+            "GET /scalar/{documentName?}", "GET /scalar/scalar.js", "GET /scalar/scalar.aspnetcore.js", "GET /scalar/favicon.svg");
     }
 
     // ── the names a deployment already holds ─────────────────────────────────────────────────────

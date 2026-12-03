@@ -28,8 +28,15 @@ try
 
     builder.UsePlatformSerilog();
 
-    builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddPlatformOpenApi();
+    builder.Services.AddOpenApi(options => options.UsePlatformDocument(
+        "Admin app's BFF",
+        "Everything the admin app calls: its sign-in made anew by a passkey, the systems overview, and every admin route of " +
+        "the services the BFF proxies, under the paths the app calls them by — each asking for an admin's session cookie " +
+        "and the CSRF header.",
+        new Dictionary<string, string>
+        {
+            [SystemsEndpoints.Tag] = "The platform's components, each with its version and readiness — an operator's view."
+        }));
 
     // The one platform JSON policy for every channel here — HTTP and the server-side session store.
     builder.Services.AddPlatformJson();

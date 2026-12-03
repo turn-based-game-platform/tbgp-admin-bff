@@ -27,13 +27,21 @@ public static class SystemsEndpoints
 
     public static IEndpointRouteBuilder MapSystemsEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/admin/systems", GetSystemsOverview).WithTags("Systems");
+        app.MapGet("/api/admin/systems", GetSystemsOverview)
+            .WithName(nameof(GetSystemsOverview))
+            .WithTags(Tag);
         return app;
     }
 
-    // Typed, so the API document names the body; the overview refuses nothing of its own — a component that fails is a
-    // line of it, and the platform answers who may not open it.
-    private static async Task<Ok<SystemsOverviewDto>> GetSystemsOverview(
+    /// <summary>The tag of the systems overview in the API document.</summary>
+    public const string Tag = "Systems";
+
+    /// <summary>Read every component's version and readiness</summary>
+    /// <remarks>
+    /// The platform's release beside each component's own build and readiness, the components called at once, each
+    /// within its time; a component that fails or does not answer is a line of the overview, never its failure.
+    /// </remarks>
+    internal static async Task<Ok<SystemsOverviewDto>> GetSystemsOverview(
         IHttpClientFactory httpClientFactory,
         HealthCheckService healthChecks,
         JsonSerializerOptions jsonOptions,

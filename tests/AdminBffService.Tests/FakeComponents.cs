@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
@@ -45,6 +44,12 @@ public sealed class FakeComponents(WebApplication app) : FakeServer(app)
 
     protected override void MapEndpoints()
     {
+        // The components' API documents, which the BFF's own reads, each under its component's path: none names an
+        // operation — the BFF's document is checked for its own routes here, the services' are proven to merge in the
+        // platform's package.
+        App.MapGet("/{component}" + OpenApiExtensions.DocumentPath, () => Results.Text(
+            """{ "openapi": "3.1.1", "info": { "title": "A component", "version": "1.0.0" }, "paths": { } }""",
+            "application/json"));
         App.MapGet("/{component}/version", (string component, HttpContext http) =>
             ReadinessOf(component) == FakeReadiness.Down
                 ? Abort(http)
@@ -53,10 +58,10 @@ public sealed class FakeComponents(WebApplication app) : FakeServer(app)
         App.MapGet("/{component}/ready", (string component, HttpContext http) => ReadinessOf(component) switch
         {
             FakeReadiness.Ready => Results.Json(
-                new ReadinessReport("ready", [new("postgres", HealthStatus.Healthy)]), Json),
+                new ReadinessReport("ready", [new("postgres", ReadinessCheckStatus.Healthy)]), Json),
             FakeReadiness.Degraded => Results.Json(
                 new ReadinessReport("degraded",
-                    [new("masstransit-bus", HealthStatus.Degraded), new("postgres", HealthStatus.Healthy)]),
+                    [new("masstransit-bus", ReadinessCheckStatus.Degraded), new("postgres", ReadinessCheckStatus.Healthy)]),
                 Json),
             FakeReadiness.Unready => Results.Json(
                 new
@@ -66,7 +71,7 @@ public sealed class FakeComponents(WebApplication app) : FakeServer(app)
                     status = StatusCodes.Status503ServiceUnavailable,
                     errorCode = "General.ServiceUnavailable",
                     traceId = "00000000000000000000000000000001",
-                    checks = new[] { new ReadinessCheck("postgres", HealthStatus.Unhealthy) }
+                    checks = new[] { new ReadinessCheck("postgres", ReadinessCheckStatus.Unhealthy) }
                 },
                 Json,
                 "application/problem+json",
