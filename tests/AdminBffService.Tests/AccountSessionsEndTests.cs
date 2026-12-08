@@ -96,23 +96,8 @@ public sealed class AccountSessionsEndTests
     }
 
     /// <summary>An admin session of <paramref name="account"/>, stored as the sign-in flow would; the secret its cookie would hold.</summary>
-    private static async Task<string> SeedSessionAsync(Guid account)
-    {
-        var secret = SessionSecret.Create();
-        var now = Bff.Services.GetRequiredService<TimeProvider>().GetUtcNow();
-        using var scope = Bff.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ISessionStore>().SaveAsync(new BffSession
-        {
-            SessionId = Guid.CreateVersion7().ToString("N"),
-            StoreKey = SessionSecret.StoreKeyOf(secret),
-            AccessToken = AdminBff.AdminAccessToken,
-            RefreshToken = AdminBff.SessionRefreshToken,
-            AccessTokenExpiresAtUtc = now.AddHours(1),
-            UserId = account.ToString(),
-            SignedInAtUtc = now
-        });
-        return secret;
-    }
+    private static Task<string> SeedSessionAsync(Guid account) =>
+        AdminBff.SeedSessionAsync(Bff, AdminBff.AdminAccessToken, account: account);
 
     private static async Task<BffSession?> SessionOfAsync(string secret)
     {

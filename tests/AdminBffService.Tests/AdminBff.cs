@@ -112,11 +112,12 @@ public static class AdminBff
     }
 
     /// <summary>
-    /// Stores a session as the sign-in flow would — signed in now by the BFF's own clock, which its cap and its token's
-    /// expiry are counted by — and returns the secret its cookie would hold.
+    /// Stores a session as the sign-in flow would — of <paramref name="account"/> (a new one unless named), signed in now
+    /// by the BFF's own clock, which its cap and its token's expiry are counted by — and returns the secret its cookie
+    /// would hold.
     /// </summary>
     public static async Task<string> SeedSessionAsync(
-        WebApplicationFactory<Program> bff, string accessToken, TimeSpan? accessTokenExpiresIn = null)
+        WebApplicationFactory<Program> bff, string accessToken, TimeSpan? accessTokenExpiresIn = null, Guid? account = null)
     {
         var secret = SessionSecret.Create();
         var now = bff.Services.GetRequiredService<TimeProvider>().GetUtcNow();
@@ -127,7 +128,7 @@ public static class AdminBff
             AccessToken = accessToken,
             RefreshToken = SessionRefreshToken,
             AccessTokenExpiresAtUtc = now.Add(accessTokenExpiresIn ?? TimeSpan.FromHours(1)),
-            UserId = Guid.CreateVersion7().ToString(),
+            UserId = (account ?? Guid.CreateVersion7()).ToString(),
             SignedInAtUtc = now
         };
 

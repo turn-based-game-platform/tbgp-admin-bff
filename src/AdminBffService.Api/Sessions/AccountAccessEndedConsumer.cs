@@ -6,9 +6,9 @@ namespace TurnBasedGame.AdminBffService.Api.Sessions;
 
 /// <summary>
 /// Ends every session an account holds here once the Identity Service takes its access away — a ban, a closed account,
-/// the admin's rights taken — or what it signs in with changes (a password, an e-mail address), so its next request is
-/// a 401, not only its next token refresh. Ending sessions that are already gone changes nothing, so a redelivered event
-/// is harmless (this BFF has no inbox).
+/// the admin's rights taken — or what it signs in with changes (a password, an e-mail address, a passkey), so its next
+/// request is a 401, not only its next token refresh. Ending sessions that are already gone changes nothing, so a
+/// redelivered event is harmless (this BFF has no inbox).
 /// </summary>
 public sealed class AccountAccessEndedConsumer(BffAccountSessions sessions)
     : IConsumer<UserBannedEvent>, IConsumer<AccountDeactivatedEvent>, IConsumer<AdminRightsRevokedEvent>,

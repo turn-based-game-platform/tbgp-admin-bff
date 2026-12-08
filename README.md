@@ -66,8 +66,9 @@ deployment without its environment file stops at the first key it misses.
 | `Bff:ClientSecret` | The OpenIddict client's secret at the identity provider |
 | `Platform:Version` | The platform's version, which the systems overview reports — the release's (`Platform__Version` in its compose file), not this BFF's |
 | `Serilog:WriteTo:Seq:Name`, `Serilog:WriteTo:Seq:Args:serverUrl` | The Seq sink (`Seq`) and its address: the logs go to Seq when the environment names the sink, and its address is then an absolute http(s) one |
-| `Diagnostics:ApiDocument` | `true` publishes the API document (`/openapi/v1.json`) and the page that reads it (`/swagger`), anonymous; off without the key |
+| `Diagnostics:ApiDocument` | `true` publishes the API document (`/openapi/v1.json`) and the page that reads it (`/scalar/v1`, Scalar — nothing sent outward; with an admin's session it calls every route as the app does), anonymous; off without the key |
 | `Diagnostics:StackTraces` | `true` puts an exception's stack into its error answer — a developer's setting; off without the key |
+| `Telemetry:Endpoint` | The OpenTelemetry receiver's base address (OTLP over HTTP — Seq's is `http://<seq>/ingest/otlp`): the BFF's spans and metrics go there; nothing is shipped without it |
 | `ForwardedHeaders:KnownNetworks`, `ForwardedHeaders:KnownProxies` | The edge proxies whose `X-Forwarded-*` headers are trusted — behind a proxy that takes TLS off, needed for an https `Bff:RedirectUri` (otherwise every sign-in fails) |
 
 ## Routes
