@@ -15,12 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Dependencies
 
-- **Platform.Shared 1.39.0** (breaking), past 1.37.1: the BFF's spans and metrics go to the receiver its environment
-  names (`Telemetry:Endpoint`) — a request a trace of its steps: the call it proxies, its calls to the identity provider
-  and to the components for the systems overview; a probe and a background poll none — and its metrics: the runtime's,
-  the requests', the outgoing calls', the bus's. Its own reference to OpenTelemetry's hosting package goes: the libraries
-  bring it. Past 1.38.0 and 1.38.1 as well: the platform's own error codes as constants and two fixes of the API
-  document.
+- **Platform.Shared 1.39.1** (1.39.0 breaking), past 1.37.1: the BFF's spans and metrics go to the receiver its
+  environment names (`Telemetry:Endpoint`) — a request a trace of its steps: the call it proxies, its calls to the
+  identity provider and to the components for the systems overview; a probe and a background poll none — and its
+  metrics: the runtime's, the requests', the outgoing calls', the bus's. Its own reference to OpenTelemetry's hosting
+  package goes: the libraries bring it. A client gone while the BFF answers it with an error is a closed request (499),
+  no longer two Errors and a request line "responded 500". Past 1.38.0 and 1.38.1 as well: the platform's own error
+  codes as constants and two fixes of the API document.
 - **TurnBasedGame.Contracts 1.4.0**, past 1.3.0: every event described; the events are the same.
 - **Platform.Shared 1.37.1** (1.37.0 breaking), past 1.36.0: the API document says everything the admin app calls —
   this BFF's own routes and every admin route the proxy carries, read from the services' documents under the paths the
