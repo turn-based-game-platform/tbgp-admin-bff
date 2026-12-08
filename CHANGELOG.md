@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-08
+
 ### Changed
 
 - **OpenIddict's lines start at Warning:** its client wrote a line at Information for every request of a sign-in or a
