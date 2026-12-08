@@ -12,8 +12,8 @@ WORKDIR /src
 COPY global.json nuget.config Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/AdminBffService.Api/AdminBffService.Api.csproj src/AdminBffService.Api/
 RUN --mount=type=secret,id=nuget_token,env=NUGET_TOKEN \
-    NuGetPackageSourceCredentials_github="Username=docker;Password=$NUGET_TOKEN" \
-    NuGetPackageSourceCredentials_tbgp="Username=docker;Password=$NUGET_TOKEN" \
+    NuGetPackageSourceCredentials_PlatformShared="Username=docker;Password=$NUGET_TOKEN" \
+    NuGetPackageSourceCredentials_TurnBasedGame="Username=docker;Password=$NUGET_TOKEN" \
     dotnet restore src/AdminBffService.Api/AdminBffService.Api.csproj
 
 COPY src/ src/

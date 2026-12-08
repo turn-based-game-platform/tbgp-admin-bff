@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Platform.Shared.Caching;
 using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Testing;
@@ -38,13 +37,13 @@ public sealed class SystemsOverviewTests
             "identity-service", "chat-service", "game-service", "notification-service", "user-bff", "admin-bff");
         overview.Components.Should().OnlyContain(component => component.Health == ComponentHealth.Ready);
         Component(overview, "identity-service").Version!.Version.Should().Be(FakeComponents.Version);
-        Component(overview, "identity-service").Checks.Should().Equal(new ReadinessCheck("postgres", HealthStatus.Healthy));
+        Component(overview, "identity-service").Checks.Should().Equal(new ReadinessCheck("postgres", ReadinessCheckStatus.Healthy));
         Component(overview, "admin-bff").Version!.Service.Should().Be("admin-bff");
         Component(overview, "admin-bff").Version!.BuildTimeUtc.Should().NotBeNull("it states itself as its own /version does");
         Component(overview, "admin-bff").Version!.Commit.Should().MatchRegex(
             "^[0-9a-f]{40}$", "the build stamps the commit it was made from");
         var ownChecks = Component(overview, "admin-bff").Checks;
-        ownChecks.Should().HaveCount(2).And.OnlyContain(check => check.Status == HealthStatus.Healthy);
+        ownChecks.Should().HaveCount(2).And.OnlyContain(check => check.Status == ReadinessCheckStatus.Healthy);
         ownChecks.Should().ContainSingle(check => check.Name == RedisReadinessCheck.Name);
         ownChecks.Should().ContainSingle(check => check.Name.StartsWith("masstransit", StringComparison.Ordinal));
     }
@@ -66,11 +65,11 @@ public sealed class SystemsOverviewTests
         var chat = Component(overview, "chat-service");
         chat.Health.Should().Be(ComponentHealth.Degraded);
         chat.Checks.Should().Equal(
-            new ReadinessCheck("masstransit-bus", HealthStatus.Degraded), new ReadinessCheck("postgres", HealthStatus.Healthy));
+            new ReadinessCheck("masstransit-bus", ReadinessCheckStatus.Degraded), new ReadinessCheck("postgres", ReadinessCheckStatus.Healthy));
 
         var notification = Component(overview, "notification-service");
         notification.Health.Should().Be(ComponentHealth.Unready);
-        notification.Checks.Should().Equal(new ReadinessCheck("postgres", HealthStatus.Unhealthy));
+        notification.Checks.Should().Equal(new ReadinessCheck("postgres", ReadinessCheckStatus.Unhealthy));
         notification.Version.Should().NotBeNull("it still answers /version while unready");
 
         var game = Component(overview, "game-service");

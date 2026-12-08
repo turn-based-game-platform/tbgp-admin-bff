@@ -15,7 +15,6 @@
     <PackageReference Include="Platform.Shared.Messaging" />
     <PackageReference Include="TurnBasedGame.Contracts" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
     <PackageReference Include="Serilog.Sinks.Console" />
