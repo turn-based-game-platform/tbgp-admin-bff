@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **On the .NET security servicing release 10.0.16** (from 10.0.15; CVE-2026-128145, a denial of service): the
+  platform's libraries 1.39.2, the .NET packages 10.0.16, the SDK 10.0.405, the runtime image `aspnet:10.0.16`, by
+  digest.
+
+### Changed
+
+- **The image holds its own platform's files alone:** restored and published for the platform it is built for
+  (`-a $TARGETARCH`), so a package's native files for any other platform stay out.
+- The pull request's checks run with a token that reads the repository and nothing else.
+
 ## [0.9.0] - 2026-12-08
 
 ### Changed
