@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: [develop, main]
 
+# The checks read the repository and nothing else: the token gets no other right.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -13,10 +17,8 @@ jobs:
     # A fixed image, moved on deliberately (ubuntu-latest switches under us).
     runs-on: ubuntu-24.04
     env:
-      # Platform.Shared.* are private GitHub Packages in the `platform-shared` org.
-      # Restore needs a PAT with `read:packages` for that org, added as the
-      # PACKAGES_READ_TOKEN repository secret — the default GITHUB_TOKEN is scoped to
-      # this repo's own org and cannot read another org's private packages.
+      # Platform.Shared.* come from the `platform-shared` org's GitHub Packages feed, which asks for a token even for a
+      # public package: a PAT with `read:packages`, the organization's PACKAGES_READ_TOKEN secret.
       NuGetPackageSourceCredentials_PlatformShared: Username=${{ github.actor }};Password=${{ secrets.PACKAGES_READ_TOKEN }}
       NuGetPackageSourceCredentials_TurnBasedGame: Username=${{ github.actor }};Password=${{ secrets.PACKAGES_READ_TOKEN }}
     steps:
