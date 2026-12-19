@@ -5,7 +5,10 @@
 #   docker build --secret id=nuget_token,env=NUGET_TOKEN --build-arg SOURCE_REVISION=<commit> -t admin-bff .
 
 # The SDK is the one global.json names: copied in with the build's settings, it refuses another.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:f685dd6b5a970778b53cead9a11cf54206c4b4fc3c97e4424a59b8bff9aa43d7 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS build
+# The platform the image is for (BuildKit sets it: amd64, arm64): the restore and the publish take it, so the image holds
+# a package's native files for that platform alone, not a set for every platform the package ships.
+ARG TARGETARCH
 WORKDIR /src
 
 # Restore from the project file alone: the layer is reused while no dependency changes.
@@ -14,15 +17,15 @@ COPY src/AdminBffService.Api/AdminBffService.Api.csproj src/AdminBffService.Api/
 RUN --mount=type=secret,id=nuget_token,env=NUGET_TOKEN \
     NuGetPackageSourceCredentials_PlatformShared="Username=docker;Password=$NUGET_TOKEN" \
     NuGetPackageSourceCredentials_TurnBasedGame="Username=docker;Password=$NUGET_TOKEN" \
-    dotnet restore src/AdminBffService.Api/AdminBffService.Api.csproj
+    dotnet restore src/AdminBffService.Api/AdminBffService.Api.csproj -a $TARGETARCH
 
 COPY src/ src/
 # The commit the image is built from: stamped into the informational version GET /version reports.
 ARG SOURCE_REVISION=
-RUN dotnet publish src/AdminBffService.Api/AdminBffService.Api.csproj --configuration Release --no-restore \
+RUN dotnet publish src/AdminBffService.Api/AdminBffService.Api.csproj --configuration Release --no-restore -a $TARGETARCH \
     --output /app -p:UseAppHost=false -p:SourceRevisionId=$SOURCE_REVISION
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-resolute-chiseled-extra@sha256:728d90568c65ec25adf8bacd9da65356a7f5bbeb37eaca1193e6ed082900a1bc
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-resolute-chiseled-extra@sha256:d7907c67789aaf7d5e097dbe44b56519e21b464139cf64e7a44d0e1597a6ecc2
 WORKDIR /app
 COPY --from=build /app .
 EXPOSE 8080
