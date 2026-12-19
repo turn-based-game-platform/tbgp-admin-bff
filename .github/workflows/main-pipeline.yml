@@ -21,8 +21,8 @@ jobs:
   release:
     runs-on: ubuntu-24.04
     env:
-      # Platform.Shared.* (the platform-shared org) and TurnBasedGame.Contracts (this org) are private GitHub Packages:
-      # restore needs a PAT with read:packages for both orgs - the PACKAGES_READ_TOKEN repository secret.
+      # Platform.Shared.* (the platform-shared org) and TurnBasedGame.Contracts (this org) come from GitHub Packages'
+      # feeds, which ask for a token even for a public package: the organization's PACKAGES_READ_TOKEN secret.
       NuGetPackageSourceCredentials_PlatformShared: Username=${{ github.actor }};Password=${{ secrets.PACKAGES_READ_TOKEN }}
       NuGetPackageSourceCredentials_TurnBasedGame: Username=${{ github.actor }};Password=${{ secrets.PACKAGES_READ_TOKEN }}
       IMAGE: ghcr.io/${{ github.repository }}
