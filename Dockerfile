@@ -1,7 +1,7 @@
 # Admin BFF image. Built in the .NET SDK image, run on the chiseled ASP.NET Core runtime: no shell, no package
 # manager, a non-root user, ICU and time zones included (-extra). Both base images are pinned by digest.
-# The token for the private package feeds arrives as a BuildKit secret (id=nuget_token), mounted for the restore step
-# only - it never lands in a layer or in the image history:
+# The package feeds ask for a token even for a public package: it arrives as a BuildKit secret (id=nuget_token),
+# mounted for the restore step only - it never lands in a layer or in the image history:
 #   docker build --secret id=nuget_token,env=NUGET_TOKEN --build-arg SOURCE_REVISION=<commit> -t admin-bff .
 
 # The SDK is the one global.json names: copied in with the build's settings, it refuses another.
