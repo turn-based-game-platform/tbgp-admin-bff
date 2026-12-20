@@ -88,10 +88,18 @@ Identity Service takes there, a template's HTML.
 
 ## Build & Test
 
+Restoring takes the platform's packages from GitHub Packages, which asks for a token even for a public package — a
+classic one with `read:packages`: [how to give it](https://github.com/turn-based-game-platform/tbgp-deploy#build-a-service-from-source).
+The tests start their own containers: Docker must run.
+
 ```bash
 dotnet build AdminBffService.sln
 dotnet test AdminBffService.sln
 ```
+
+A service runs within the whole platform: [the platform host](https://github.com/turn-based-game-platform/tbgp-platform-host)
+starts every one with its environment on .NET Aspire, and [the release](https://github.com/turn-based-game-platform/tbgp-deploy#run-it-locally)
+runs them from their images.
 
 ## License
 
