@@ -6,6 +6,8 @@
 
 # Files that must stay LF (consumed by Linux shells / container tooling).
 *.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
 
 # Common binary assets — never normalized.
 *.png binary
