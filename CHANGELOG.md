@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-23
+
 ### Changed
 
 - CI: the pull request's checks and the release on a merge to `main` are the platform's own, one for every process —
