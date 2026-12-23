@@ -5,7 +5,7 @@
 #   docker build --secret id=nuget_token,env=NUGET_TOKEN --build-arg SOURCE_REVISION=<commit> -t admin-bff .
 
 # The SDK is the one global.json names: copied in with the build's settings, it refuses another.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.405-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-resolute@sha256:2f692499d06717e99ff5015fa81fb7b62850abcff58bb3934f453d1c3c300995 AS build
 # The platform the image is for (BuildKit sets it: amd64, arm64): the restore and the publish take it, so the image holds
 # a package's native files for that platform alone, not a set for every platform the package ships.
 ARG TARGETARCH

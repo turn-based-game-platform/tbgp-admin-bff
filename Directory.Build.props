@@ -10,7 +10,7 @@
          Stamped into AssemblyInformationalVersion (<version>+<gitSha>) and served at GET /version: the .NET SDK reads
          the commit from the repository itself (its built-in Source Link); the image, built without the repository,
          is given it (SourceRevisionId, the Dockerfile's SOURCE_REVISION). No repository and no value - no commit. -->
-    <VersionPrefix>0.9.1</VersionPrefix>
+    <VersionPrefix>0.9.2</VersionPrefix>
   </PropertyGroup>
 
 </Project>
