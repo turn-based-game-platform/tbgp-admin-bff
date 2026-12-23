@@ -2,7 +2,8 @@ name: PR Pipeline
 
 # The checks of a pull request are the platform's own, one for every process: the organization's process-pr.yml,
 # called by its commit (its version in the comment, which Dependabot moves on) - they change here only by a commit of
-# this repository.
+# this repository. The project named is the release's (main-pipeline.yml): a pull request to main checks the version it
+# names.
 
 on:
   pull_request:
@@ -19,4 +20,6 @@ concurrency:
 
 jobs:
   checks:
-    uses: turn-based-game-platform/.github/.github/workflows/process-pr.yml@23e0650612c9e7be3f9f3919dfdab5f12ff8144d # v1.0.0
+    uses: turn-based-game-platform/.github/.github/workflows/process-pr.yml@b1f9abfa2974a1f2b71c8f845999471fc9c6f8d0 # v2.0.0
+    with:
+      project: src/AdminBffService.Api/AdminBffService.Api.csproj

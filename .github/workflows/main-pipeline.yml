@@ -2,7 +2,7 @@ name: Main Pipeline
 
 # A merge to main releases this process by the platform's own release, one for every process: the organization's
 # process-main.yml, called by its commit (its version in the comment, which Dependabot moves on) - the gate again, the
-# image in GHCR, the version tag naming it by digest, the version's page.
+# image in GHCR with the attestation of its build, the version tag naming it by digest, the version's page.
 
 on:
   push:
@@ -13,11 +13,13 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write   # the version tag and its page
-  packages: write   # the image in GHCR
+  contents: write       # the version tag and its page
+  packages: write       # the image in GHCR
+  id-token: write       # the build's attestation: its signing certificate, issued to this run
+  attestations: write   # the attestation kept by GitHub
 
 jobs:
   release:
-    uses: turn-based-game-platform/.github/.github/workflows/process-main.yml@23e0650612c9e7be3f9f3919dfdab5f12ff8144d # v1.0.0
+    uses: turn-based-game-platform/.github/.github/workflows/process-main.yml@b1f9abfa2974a1f2b71c8f845999471fc9c6f8d0 # v2.0.0
     with:
       project: src/AdminBffService.Api/AdminBffService.Api.csproj
