@@ -28,9 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Dependencies
 
-- **Platform.Shared 1.40.0**, past 1.39.2: the C# style comes with the shared checks — a namespace file-scoped and
-  every statement's body in braces are errors, `var` and a primary constructor are suggested — where `.editorconfig`
-  held it so far. The code is the same.
+- **Platform.Shared 1.41.0** (breaking), past 1.39.2: the C# style comes with the shared checks — a namespace
+  file-scoped and every statement's body in braces are errors, `var` and a primary constructor are suggested — where
+  `.editorconfig` held it so far; a vulnerable package, transitive ones too, fails the restore — its settings are in
+  `Directory.Packages.props`, as a restore reads none of a package's — and the shared checks hold them and
+  `.editorconfig` to the platform's text. The code is the same.
 
 ## [0.9.1] - 2026-12-19
 
