@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-23
+
+### Changed
+
+- CI: the pull request's checks and the release on a merge to `main` are the platform's own, one for every process —
+  the organization's `.github`, called by its commit.
+- CI: on the shared pipelines **2.0.0** — a pull request to `main` checks the version its merge would release; a
+  release runs its gate with a token that only reads, stops on a version tagged on another commit, one not above the
+  last or one whose release before never ran, and on a run again of its own commit finishes one cut short (only a
+  missing page is made).
+
+### Security
+
+- **The workflows call every action by its commit**, not by a tag its author could move to other code, its version in
+  a comment; Dependabot proposes the next one by a pull request (`.github/dependabot.yml`).
+- **No long-lived token in the pipelines:** the platform's packages are read with the run's own token, not a personal
+  access token kept as a secret.
+- **The image carries the attestation of its build** (`actions/attest`, a provenance the release signs with the run's
+  own identity, kept by GitHub): that the image is this workflow's build of this commit —
+  `gh attestation verify oci://<the image>@<its digest> --owner turn-based-game-platform`.
+
+### Dependencies
+
+- **Platform.Shared 1.41.0** (breaking), past 1.39.2: the C# style comes with the shared checks — a namespace
+  file-scoped and every statement's body in braces are errors, `var` and a primary constructor are suggested — where
+  `.editorconfig` held it so far; a vulnerable package, transitive ones too, fails the restore — its settings are in
+  `Directory.Packages.props`, as a restore reads none of a package's — and the shared checks hold them and
+  `.editorconfig` to the platform's text. The code is the same.
+- The build image `sdk:10.0.405-resolute` at the digest it was rebuilt under: the same SDK, the base system's updates.
+
 ## [0.9.1] - 2026-12-19
 
 ### Security

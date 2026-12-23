@@ -4,12 +4,13 @@
     <!-- This service's own product version (independent SemVer, pre-1.0), separate from the
          Platform.Shared.* library version; services version independently of one another. Every merge
          to main releases the service - its image in GHCR and the tag v<version> - so it carries a new
-         version, a dependency-only change included: the main pipeline refuses a version already tagged.
+         version, a dependency-only change included: the main pipeline refuses a version tagged on
+         another commit or not above the last, and a pull request to main checks it before the merge.
          The platform release (the bundle of service versions) lives in the tbgp-deploy repository.
          Stamped into AssemblyInformationalVersion (<version>+<gitSha>) and served at GET /version: the .NET SDK reads
          the commit from the repository itself (its built-in Source Link); the image, built without the repository,
          is given it (SourceRevisionId, the Dockerfile's SOURCE_REVISION). No repository and no value - no commit. -->
-    <VersionPrefix>0.9.1</VersionPrefix>
+    <VersionPrefix>0.9.2</VersionPrefix>
   </PropertyGroup>
 
 </Project>
