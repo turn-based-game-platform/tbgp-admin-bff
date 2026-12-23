@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.editorconfig` held it so far; a vulnerable package, transitive ones too, fails the restore — its settings are in
   `Directory.Packages.props`, as a restore reads none of a package's — and the shared checks hold them and
   `.editorconfig` to the platform's text. The code is the same.
+- The build image `sdk:10.0.405-resolute` at the digest it was rebuilt under: the same SDK, the base system's updates.
 
 ## [0.9.1] - 2026-12-19
 
